@@ -1,6 +1,6 @@
 // Кэш приложения для работы без интернета + индикатор загрузки модели.
 // Сама модель хранится библиотекой в памяти браузера (IndexedDB).
-const CACHE = "suflyor-v2";
+const CACHE = "suflyor-v3";
 const FILES = ["./", "index.html", "vosk.js", "manifest.webmanifest", "icon-180.png", "icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
@@ -35,7 +35,7 @@ self.addEventListener("fetch", e => {
   if (url.pathname.endsWith("model.tar.gz")) { e.respondWith(modelWithProgress(e.request)); return; }
   if (e.request.method !== "GET") return;
   e.respondWith(
-    fetch(e.request).then(r => {
+    fetch(e.request, {cache: "no-store"}).then(r => {
       const copy = r.clone();
       caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
       return r;
