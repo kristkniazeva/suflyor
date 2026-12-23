@@ -13,293 +13,458 @@
 <title>Суфлёр</title>
 <style>
   :root{
-    --bg:#000; --fg:#f4f1ea; --dim:rgba(244,241,234,.38); --soft:rgba(244,241,234,.78);
-    --accent:#e8c27a; --panel:#141414; --line:#262626; --ok:#6fcf8f; --bad:#e46b6b;
+    --bg:#000; --card:#151515; --card2:#1e1e1e; --line:#2a2a2a;
+    --fg:#f5f3ef; --soft:rgba(245,243,239,.72); --dim:rgba(245,243,239,.42);
+    --accent:#f08a24; --accent2:#ffb05c; --ok:#4cc37a; --bad:#e5645c;
     --fs:40px; --w:92%;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);
-    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif}
-  button{font:inherit;color:inherit;background:#222;border:1px solid #333;border-radius:12px;padding:12px 16px}
-  button.primary{background:var(--accent);color:#111;border-color:var(--accent);font-weight:600}
-  button:disabled{opacity:.4}
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;-webkit-text-size-adjust:100%}
+  button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
   .hidden{display:none!important}
+  .screen{position:fixed;inset:0;overflow:auto;-webkit-overflow-scrolling:touch}
 
-  /* Editor */
-  #editor{padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 24px);max-width:720px;margin:0 auto}
-  h1{font-size:22px;margin:4px 0 14px}
-  textarea{width:100%;min-height:42vh;background:var(--panel);color:var(--fg);border:1px solid var(--line);
-    border-radius:14px;padding:14px;font-size:17px;line-height:1.45;resize:vertical}
-  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}
-  .row label{font-size:15px;color:var(--soft)}
-  .seg{display:flex;border:1px solid #333;border-radius:12px;overflow:hidden}
-  .seg button{border:0;border-radius:0;background:#1a1a1a}
-  .seg button.on{background:#3a3326;color:var(--accent)}
-  .status{font-size:15px;color:var(--soft);min-height:22px}
-  .status.bad{color:var(--bad)} .status.ok{color:var(--ok)}
-  .hint{font-size:13px;color:var(--dim);line-height:1.4}
-  input[type=range]{flex:1;min-width:140px}
+  /* ---------- list ---------- */
+  #list{padding:calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 40px)}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:760px;margin:0 auto}
+  h1{font-size:34px;margin:0;font-weight:800;letter-spacing:-.01em}
+  .pill{background:var(--accent);color:#1a1006;font-weight:700;border-radius:999px;padding:11px 18px;font-size:16px}
+  .pill.ghost{background:var(--card2);color:var(--fg);font-weight:600}
+  .wrap{max-width:760px;margin:0 auto}
+  .progress{margin:14px 0 6px;color:var(--soft);font-size:15px}
+  .bar{height:6px;border-radius:6px;background:var(--card2);overflow:hidden;margin-bottom:18px}
+  .bar i{display:block;height:100%;background:var(--accent);width:0;transition:width .3s}
+  .row{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:18px;
+    padding:14px 14px 14px 16px;margin:10px 0}
+  .row .main{flex:1;min-width:0}
+  .row .meta{font-size:13px;color:var(--dim);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .row .title{font-size:18px;font-weight:650;margin-top:3px;line-height:1.25}
+  .row.done .title{color:var(--dim);text-decoration:line-through;text-decoration-color:rgba(255,255,255,.25)}
+  .tag{font-size:12px;border-radius:999px;padding:2px 8px;background:#2a1a0a;color:var(--accent2)}
+  .tag.lazy{background:#15222b;color:#8cc8f0}
+  .check{flex:none;width:34px;height:34px;border-radius:50%;border:2px solid #444;display:flex;align-items:center;justify-content:center}
+  .check svg{width:18px;height:18px;opacity:0}
+  .row.done .check{background:var(--ok);border-color:var(--ok)}
+  .row.done .check svg{opacity:1}
+  .section{margin:26px 0 6px;color:var(--soft);font-size:15px;display:flex;justify-content:space-between;align-items:center}
+  .empty{color:var(--soft);line-height:1.5;font-size:16px;background:var(--card);border-radius:18px;padding:20px;margin-top:18px}
+  .small{font-size:13px;color:var(--dim);line-height:1.45}
 
-  /* Prompter */
+  /* ---------- paste ---------- */
+  #paste{padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 24px);background:var(--bg)}
+  textarea{width:100%;min-height:58vh;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:16px;
+    padding:14px;font-size:16px;line-height:1.45;resize:vertical}
+  .btns{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+  .msg{font-size:15px;color:var(--soft);min-height:20px}
+  .msg.bad{color:var(--bad)} .msg.ok{color:var(--ok)}
+
+  /* ---------- lazy card ---------- */
+  #lazy{padding:calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 30px)}
+  .back{width:44px;height:44px;border-radius:50%;background:rgba(40,40,40,.9);display:inline-flex;align-items:center;justify-content:center}
+  .back svg{width:20px;height:20px}
+  .lz-h{font-size:30px;font-weight:750;line-height:1.25;margin:26px 0 22px}
+  .lz-l{font-size:13px;color:var(--dim);text-transform:uppercase;letter-spacing:.08em;margin:22px 0 8px}
+  .lz-t{font-size:19px;line-height:1.5;color:var(--soft);white-space:pre-wrap}
+
+  /* ---------- prompter ---------- */
   #prompter{position:fixed;inset:0;background:var(--bg);overflow:hidden;touch-action:none}
   #track{position:absolute;left:0;right:0;top:0;will-change:transform;transition:transform .35s ease-out}
-  #text{width:var(--w);margin:0 auto;font-size:var(--fs);line-height:1.32;font-weight:600;letter-spacing:.005em}
-  .ln{padding:.08em 0;color:var(--soft);transition:color .25s, opacity .25s}
-  .ln.past{color:var(--dim)}
-  .ln.cur{color:var(--fg)}
-  .ln.cur .w.read{color:var(--accent)}
-  .w.read{color:var(--dim)}
-  .ln.cur .w.read{opacity:.95}
-  .rm{color:#7c7c7c;font-weight:400;font-style:italic;font-size:.62em;vertical-align:middle}
-  .pause{height:1.1em;display:flex;align-items:center;color:#5a5a5a;font-size:.5em;font-weight:400;letter-spacing:.4em}
-  #guide{position:absolute;left:0;right:0;height:0;border-top:1px dashed rgba(232,194,122,.18);pointer-events:none}
+  #text{width:var(--w);margin:0 auto;font-size:var(--fs);line-height:1.3;font-weight:600}
+  #text.mirror{transform:scaleX(-1)}
+  .ln{padding:.06em 0;color:var(--fg);transition:opacity .25s}
+  .ln.past{opacity:.55}
+  .w.read{color:var(--accent)}
+  .num{color:var(--soft)}
+  .rm{color:#777;font-weight:400;font-style:italic;font-size:.6em;vertical-align:middle}
+  .pause{height:1em}
+  .ptop{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;transition:opacity .3s;z-index:3}
+  .mode{background:rgba(240,138,36,.95);color:#1a1006;font-weight:700;border-radius:999px;padding:10px 16px;font-size:15px;display:flex;gap:8px;align-items:center}
+  .mode i{width:9px;height:9px;border-radius:50%;background:#1a1006;opacity:.35}
+  .mode.listening i{opacity:1;background:#1a1006}
+  .mode.voice i{background:#fff;opacity:1;box-shadow:0 0 8px #fff}
+  #panel{position:absolute;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);max-width:620px;margin:0 auto;
+    background:rgba(30,30,30,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid #333;border-radius:26px;
+    padding:10px 12px 12px;transition:opacity .3s, transform .3s;z-index:3}
+  #panel .pbar{height:4px;border-radius:4px;background:#3a3a3a;overflow:hidden;margin:2px 6px 10px}
+  #panel .pbar i{display:block;height:100%;background:var(--accent);width:0}
+  .ctrls{display:flex;justify-content:space-between;align-items:center;gap:6px}
+  .cb{width:48px;height:48px;border-radius:50%;background:#2c2c2c;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:600}
+  .cb svg{width:22px;height:22px}
+  .cb.play{width:58px;height:58px;background:var(--accent);color:#1a1006}
+  .cb.done{background:#1f3b29;color:var(--ok)}
+  .faded{opacity:.0;pointer-events:none}
+  #panel.faded{transform:translateY(10px)}
+  #count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:120px;font-weight:800;color:var(--accent);background:rgba(0,0,0,.55);pointer-events:none;z-index:4}
+  #overlay{position:absolute;left:16px;right:16px;top:40%;text-align:center;font-size:18px;color:var(--soft);z-index:4;pointer-events:none}
+  #debug{position:absolute;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 62px);font:12px/1.35 ui-monospace,Menlo,monospace;color:#9fd;
+    background:rgba(0,0,0,.75);border:1px solid #233;border-radius:8px;padding:6px 8px;pointer-events:none;white-space:pre-wrap;z-index:3}
 
-  #bar{position:absolute;left:0;right:0;bottom:0;padding:10px 12px calc(env(safe-area-inset-bottom) + 10px);
-    display:flex;gap:8px;justify-content:center;align-items:center;background:linear-gradient(transparent,rgba(0,0,0,.85) 35%);
-    transition:opacity .3s}
-  #bar button{padding:10px 13px;font-size:16px;background:rgba(40,40,40,.85)}
-  #bar.faded{opacity:.12}
-  #mic{width:12px;height:12px;border-radius:50%;background:#444;flex:none}
-  #mic.on{background:var(--ok);box-shadow:0 0 10px var(--ok)}
-  #mic.voice{background:var(--accent);box-shadow:0 0 14px var(--accent)}
-  #mic.off{background:var(--bad)}
-  #count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:120px;font-weight:700;
-    color:var(--accent);background:rgba(0,0,0,.6);pointer-events:none}
-  #debug{position:absolute;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 6px);font:12px/1.35 ui-monospace,Menlo,monospace;
-    color:#9fd;background:rgba(0,0,0,.75);border:1px solid #233;border-radius:8px;padding:6px 8px;pointer-events:none;white-space:pre-wrap}
+  /* sheets */
+  .sheet{position:fixed;left:0;right:0;bottom:0;background:#1a1a1a;border-radius:22px 22px 0 0;padding:16px 18px calc(env(safe-area-inset-bottom) + 18px);
+    z-index:10;max-height:80vh;overflow:auto;box-shadow:0 -10px 40px rgba(0,0,0,.6)}
+  .sheet h3{margin:4px 0 14px;font-size:18px}
+  .srow{display:flex;align-items:center;gap:12px;margin:14px 0;font-size:16px}
+  .srow label{flex:none;width:110px;color:var(--soft)}
+  .srow input[type=range]{flex:1}
+  .srow span{width:52px;text-align:right;color:var(--soft)}
+  .scrim{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:9}
+  .sbtn{display:block;width:100%;text-align:left;padding:14px 0;border-top:1px solid #2a2a2a;font-size:16px}
+  #editText{min-height:45vh}
 </style>
 </head>
 <body>
 
-<section id="editor">
-  <h1>Суфлёр · тест <span style="font-size:13px;color:#666;font-weight:400">версия 4</span></h1>
-  <textarea id="script" placeholder="Вставьте текст рилса"></textarea>
-  <p class="hint">Пустая строка — пауза. Пометки в квадратных скобках, например [пауза] или [тише], видны серым и не читаются. Числа лучше писать словами: «десять», а не «10».</p>
+<!-- ============ LIST ============ -->
+<section id="list" class="screen">
+  <div class="top">
+    <h1>Рилсы</h1>
+    <button class="pill" id="pasteBtn">Вставить план</button>
+  </div>
+  <div class="wrap" id="listBody"></div>
+</section>
 
-  <div class="row">
-    <label>Режим</label>
-    <div class="seg" id="modeSeg">
-      <button data-mode="voice" class="on">За голосом</button>
-      <button data-mode="manual">Скорость</button>
+<!-- ============ PASTE ============ -->
+<section id="paste" class="screen hidden">
+  <div class="wrap">
+    <div class="top" style="margin-bottom:14px">
+      <button class="back" id="pasteBack" aria-label="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div style="font-weight:700;font-size:18px">Вставить план</div>
+      <div style="width:44px"></div>
+    </div>
+    <textarea id="planText" placeholder="Вставьте сюда весь контент-план текстом"></textarea>
+    <div class="btns">
+      <button class="pill" id="planSave">Разложить по датам</button>
+      <button class="pill ghost" id="planClear">Очистить поле</button>
+    </div>
+    <div class="msg" id="planMsg"></div>
+    <p class="small">Новый план заменит старый. Галочки «снято» у тех же роликов сохранятся. В суфлёр попадает только речь — без заголовков, подписей и хештегов.</p>
+  </div>
+</section>
+
+<!-- ============ LAZY ============ -->
+<section id="lazy" class="screen hidden">
+  <div class="wrap">
+    <div class="top">
+      <button class="back" id="lazyBack" aria-label="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="small" id="lazyMeta"></div>
+      <div style="width:44px"></div>
+    </div>
+    <div class="lz-l">Заголовок на экране</div>
+    <div class="lz-h" id="lazyHead"></div>
+    <div id="lazyFrameBox"><div class="lz-l">Что снять</div><div class="lz-t" id="lazyFrame"></div></div>
+    <div class="btns" style="margin-top:30px"><button class="pill" id="lazyDone">Снято</button></div>
+  </div>
+</section>
+
+<!-- ============ PROMPTER ============ -->
+<section id="prompter" class="hidden">
+  <div id="track"><div id="text"></div></div>
+  <div class="ptop" id="ptop">
+    <button class="back" id="pBack" aria-label="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button class="mode" id="modeBtn"><i></i><span id="modeTxt">За голосом</span></button>
+  </div>
+  <div id="debug" class="hidden"></div>
+  <div id="overlay" class="hidden"></div>
+  <div id="count" class="hidden">3</div>
+  <div id="panel">
+    <div class="pbar"><i id="pbar"></i></div>
+    <div class="ctrls">
+      <button class="cb" id="editBtn" aria-label="Редактировать"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button>
+      <button class="cb" id="fontBtn" aria-label="Размер шрифта">Aa</button>
+      <button class="cb" id="prevBtn" aria-label="Строка назад"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+      <button class="cb play" id="playBtn" aria-label="Старт"><svg id="playIco" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg></button>
+      <button class="cb" id="nextBtn" aria-label="Строка вперёд"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+      <button class="cb done" id="doneBtn" aria-label="Снято"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></button>
+      <button class="cb" id="setBtn" aria-label="Настройки"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></button>
     </div>
   </div>
-  <div class="row" id="wpmRow">
-    <label>Скорость, слов/мин</label>
-    <input type="range" id="wpm" min="60" max="220" step="5" value="130">
-    <span id="wpmVal">130</span>
-  </div>
-  <div class="row">
-    <label>Шрифт</label><input type="range" id="fs" min="24" max="72" step="2" value="40"><span id="fsVal">40</span>
-  </div>
-  <div class="row">
-    <label>Ширина</label><input type="range" id="w" min="60" max="100" step="2" value="92"><span id="wVal">92%</span>
-  </div>
-  <div class="row">
-    <label><input type="checkbox" id="freeAsr"> Тест: распознавать без словаря сценария</label>
-  </div>
-  <div class="row">
-    <label><input type="checkbox" id="showDebug" checked> Показывать, что слышит</label>
-  </div>
-
-  <div class="row">
-    <button class="primary" id="startBtn">Начать</button>
-    <button id="loadBtn">Загрузить модель</button>
-  </div>
-  <div class="row"><button id="resetBtn">Сбросить модель</button></div>
-  <div class="status" id="status"></div>
-  <p class="hint">Первая загрузка — около 45 МБ, лучше по Wi‑Fi. Потом модель хранится в телефоне и работает без интернета.</p>
 </section>
 
-<section id="prompter" class="hidden">
-  <div id="guide"></div>
-  <div id="track"><div id="text"></div></div>
-  <div id="debug" class="hidden"></div>
-  <div id="count" class="hidden">3</div>
-  <div id="bar">
-    <span id="mic"></span>
-    <button id="pauseBtn">⏸</button>
-    <button id="restartBtn">⟲</button>
-    <button id="fsMinus">A−</button>
-    <button id="fsPlus">A+</button>
-    <button id="closeBtn">✕</button>
-  </div>
-</section>
+<!-- sheets -->
+<div class="scrim hidden" id="scrim"></div>
+<div class="sheet hidden" id="fontSheet">
+  <h3>Текст</h3>
+  <div class="srow"><label>Шрифт</label><input type="range" id="fs" min="24" max="80" step="2"><span id="fsVal"></span></div>
+  <div class="srow"><label>Ширина</label><input type="range" id="w" min="60" max="100" step="2"><span id="wVal"></span></div>
+</div>
+<div class="sheet hidden" id="setSheet">
+  <h3>Настройки</h3>
+  <div class="srow"><label>Скорость</label><input type="range" id="wpm" min="60" max="220" step="5"><span id="wpmVal"></span></div>
+  <div class="small" style="margin:-6px 0 6px">Слов в минуту для режима «Скорость».</div>
+  <div class="srow"><label>Зеркало</label><input type="checkbox" id="mirror"></div>
+  <div class="srow"><label>Отсчёт 3 с</label><input type="checkbox" id="countOn"></div>
+  <div class="srow"><label>Что слышит</label><input type="checkbox" id="showDebug"></div>
+  <button class="sbtn" id="toStart">В начало текста</button>
+  <button class="sbtn" id="resetModel">Скачать распознавание заново</button>
+  <div class="small" id="ver" style="margin-top:10px"></div>
+</div>
+<div class="sheet hidden" id="editSheet">
+  <h3>Текст для суфлёра</h3>
+  <textarea id="editText"></textarea>
+  <div class="btns"><button class="pill" id="editSave">Сохранить</button><button class="pill ghost" id="editCancel">Отмена</button></div>
+</div>
 
 <script src="vosk.js"></script>
 <script>
 "use strict";
-/* ---------- settings ---------- */
+const VERSION = "5";
+const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem("sf_"+k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } },
   set(k, v){ try{ localStorage.setItem("sf_"+k, JSON.stringify(v)); }catch(e){} }
 };
-const $ = id => document.getElementById(id);
-const SAMPLE = `Есть состояние, когда ты вроде бы всё делаешь правильно.
-Встаёшь, работаешь, отвечаешь людям.
-
-А внутри тихо и пусто.
-
-[пауза]
-Это не лень и не слабость.
-Это сигнал, что ты давно живёшь не своим темпом.
-
-Попробуй сегодня одну вещь.
-Остановись на минуту и спроси себя: чего я сейчас на самом деле хочу?
-Не что надо. А чего хочу.
-
-Ответ может удивить.`;
-
 const S = {
   mode: store.get("mode","voice"), wpm: store.get("wpm",130), fs: store.get("fs",40), w: store.get("w",92),
-  debug: store.get("debug", true), free: false
+  mirror: store.get("mirror",false), countOn: store.get("countOn",true), debug: store.get("debug",false)
 };
-$("script").value = store.get("script", SAMPLE);
+let plan = store.get("plan", []);          // [{id,title,label,date,kind,head,frame,speech,reserve}]
+let done = store.get("done", {});          // id -> true
 
-/* ---------- text model ---------- */
-// words[] — tracked words: {norm, line, el}; lines[] — {el, first, last}
+/* =================== PLAN PARSER =================== */
+const sentence = s => { s = s.trim(); const l = s.toLocaleLowerCase("ru"); return l.charAt(0).toLocaleUpperCase("ru") + l.slice(1); };
+const isUpper = s => s === s.toLocaleUpperCase("ru") && /[А-ЯЁA-Z]/.test(s);
+function cleanTitle(raw){
+  let t = raw.trim(), label = "";
+  t = t.replace(/^(ГОЛОВА|ЛЕНИВЫЙ|ГОВОРЯЩАЯ ГОЛОВА)\s+/i, "");
+  const m = t.match(/^(№\s*\d+|[ЛL]\d+)\s+/i);
+  if(m){ label = m[1].replace(/\s+/g,""); t = t.slice(m[0].length); }
+  t = t.replace(/[«»"]/g,"").trim();
+  if(isUpper(t)) t = sentence(t);
+  return {title: t || raw.trim(), label};
+}
+function field(body, names){
+  // value of a "Name:" field until the next known field label or end
+  const labels = "Заголовок на экране|Заголовок|Речь|Кадр(?: \\(один из\\))?|Подпись";
+  const re = new RegExp("(?:^|\\n)(?:" + names + ")\\s*:\\s*([\\s\\S]*?)(?=\\n(?:" + labels + ")\\s*:|$)");
+  const m = body.match(re);
+  return m ? m[1].replace(/\n#[^\n]*\s*$/,"").trim() : "";
+}
+function parsePlan(text){
+  text = text.replace(/\r/g,"");
+  let main = text, reserve = "";
+  const rm = text.match(/\n#{8,}\s*\n\s*ЗАПАС[^\n]*\n#{8,}\s*\n/);
+  if(rm){ main = text.slice(0, rm.index); reserve = text.slice(rm.index + rm[0].length); }
+  const items = [];
+  const take = (part, isReserve) => {
+    const re = /\n?={8,}\s*\n([^\n]+)\n={8,}\s*\n/g;
+    const heads = []; let m;
+    while((m = re.exec(part))) heads.push({h:m[1], start:m.index, end:re.lastIndex});
+    heads.forEach((x, i) => {
+      const body = part.slice(x.end, i+1<heads.length ? heads[i+1].start : part.length).trim();
+      const f = x.h.split("·").map(s=>s.trim());
+      const {title, label} = cleanTitle(f[0]||"");
+      const date = (f[1]||"").replace(/,.*$/,"").trim();
+      const fmt = (f[2]||"").toUpperCase();
+      const speech = field(body, "Речь");
+      const head = field(body, "Заголовок на экране|Заголовок");
+      const frame = field(body, "Кадр(?: \\(один из\\))?");
+      const kind = /ЛЕНИВ/.test(fmt) ? "lazy" : (/ГОЛОВ/.test(fmt) || speech) ? "head" : "lazy";
+      items.push({ id: ((isReserve?"r|":"")+date+"|"+title).toLowerCase(), title, label, date: date ? sentence(date.split(" ")[0]) + " " + date.split(" ").slice(1).join(" ") : "",
+        kind, head: head.replace(/\s*\/\s*/g," "), frame, speech: speech || (kind==="head" ? body : ""), reserve: isReserve });
+    });
+    return heads.length;
+  };
+  const n = take("\n"+main, false) + take("\n"+reserve, true);
+  if(!n){
+    // simple formats: "# Название" blocks, or the whole text as one script
+    const blocks = text.split(/\n(?=#\s)/).map(b=>b.trim()).filter(Boolean);
+    const md = blocks.filter(b=>/^#\s/.test(b));
+    if(md.length){
+      md.forEach((b,i)=>{ const [h, ...rest] = b.split("\n"); const title = h.replace(/^#\s*/,"").trim() || ("Текст "+(i+1));
+        items.push({id:("md|"+title).toLowerCase(), title, label:"", date:"", kind:"head", head:"", frame:"", speech:rest.join("\n").trim(), reserve:false}); });
+    } else if(text.trim()){
+      const first = text.trim().split("\n")[0].slice(0,60);
+      items.push({id:("txt|"+first).toLowerCase(), title:first, label:"", date:"", kind:"head", head:"", frame:"", speech:text.trim(), reserve:false});
+    }
+  }
+  return items;
+}
+const wordsIn = s => (s.match(/[A-Za-zА-Яа-яЁё0-9]+/g)||[]).length;
+
+/* =================== LIST =================== */
+const checkSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="#08140c" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+let showReserve = false;
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function renderList(){
+  const body = $("listBody");
+  const mainItems = plan.filter(x=>!x.reserve), res = plan.filter(x=>x.reserve);
+  if(!plan.length){
+    body.innerHTML = `<div class="empty">Плана пока нет.<br>Нажмите «Вставить план» и вставьте контент-план текстом — ролики разложатся по датам.</div>`;
+    return;
+  }
+  const nDone = mainItems.filter(x=>done[x.id]).length;
+  const pct = mainItems.length ? Math.round(nDone*100/mainItems.length) : 0;
+  let h = `<div class="progress">Снято ${nDone} из ${mainItems.length}${nDone===mainItems.length && mainItems.length ? " · всё снято" : ""}</div><div class="bar"><i style="width:${pct}%"></i></div>`;
+  h += mainItems.map(rowHtml).join("");
+  if(res.length){
+    h += `<div class="section"><span>Запас · ${res.length}</span><button class="pill ghost" id="resToggle" style="padding:7px 14px;font-size:14px">${showReserve?"Свернуть":"Показать"}</button></div>`;
+    if(showReserve) h += res.map(rowHtml).join("");
+  }
+  body.innerHTML = h;
+  body.querySelectorAll(".row").forEach(r => {
+    const id = r.dataset.id;
+    r.querySelector(".check").onclick = e => { e.stopPropagation(); toggleDone(id); };
+    r.onclick = () => openItem(id);
+  });
+  const t = $("resToggle"); if(t) t.onclick = () => { showReserve = !showReserve; renderList(); };
+}
+function rowHtml(x){
+  const secs = x.kind==="head" ? Math.round(wordsIn(x.speech)/2.5/5)*5 : 0;
+  return `<div class="row${done[x.id]?" done":""}" data-id="${esc(x.id)}">
+    <div class="main">
+      <div class="meta">${x.date?`<span>${esc(x.date)}</span>`:""}<span class="tag${x.kind==="lazy"?" lazy":""}">${x.kind==="lazy"?"ленивый":"голова"}</span>${x.label?`<span>${esc(x.label)}</span>`:""}${secs?`<span>~${secs} с</span>`:""}</div>
+      <div class="title">${esc(x.title)}</div>
+    </div>
+    <button class="check" aria-label="Снято">${checkSvg}</button>
+  </div>`;
+}
+function toggleDone(id, val){
+  if(val===undefined) val = !done[id];
+  if(val) done[id] = true; else delete done[id];
+  store.set("done", done); renderList();
+}
+function show(id){
+  ["list","paste","lazy","prompter"].forEach(s => $(s).classList.toggle("hidden", s!==id));
+}
+
+/* paste */
+$("pasteBtn").onclick = () => { $("planMsg").textContent = ""; show("paste"); };
+$("pasteBack").onclick = () => show("list");
+$("planClear").onclick = () => { $("planText").value = ""; $("planText").focus(); };
+$("planSave").onclick = () => {
+  const items = parsePlan($("planText").value);
+  const m = $("planMsg");
+  if(!items.length){ m.textContent = "Не нашёл ни одного ролика. Вставьте текст плана целиком."; m.className = "msg bad"; return; }
+  plan = items; store.set("plan", plan);
+  const ids = new Set(plan.map(x=>x.id)); Object.keys(done).forEach(k=>{ if(!ids.has(k)) delete done[k]; }); store.set("done", done);
+  const mi = plan.filter(x=>!x.reserve);
+  const heads = mi.filter(x=>x.kind==="head").length, lazy = mi.length - heads, res = plan.length - mi.length;
+  $("planText").value = "";
+  renderList(); show("list");
+  flash(`Готово: ${heads} голов, ${lazy} ленивых${res?`, запас ${res}`:""}`);
+};
+function flash(t){
+  const d = document.createElement("div");
+  d.textContent = t;
+  d.style.cssText = "position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);background:#1f3b29;color:#c8f5d8;padding:12px 18px;border-radius:14px;font-size:15px;z-index:20;max-width:90%;text-align:center";
+  document.body.appendChild(d); setTimeout(()=>d.remove(), 2600);
+}
+
+/* lazy */
+let current = null;
+function openItem(id){
+  current = plan.find(x=>x.id===id); if(!current) return;
+  if(current.kind==="lazy"){
+    $("lazyMeta").textContent = [current.date, current.label].filter(Boolean).join(" · ");
+    $("lazyHead").textContent = current.head || current.title;
+    $("lazyFrame").textContent = current.frame;
+    $("lazyFrameBox").classList.toggle("hidden", !current.frame);
+    $("lazyDone").textContent = done[current.id] ? "Снято ✓" : "Снято";
+    show("lazy"); $("lazy").scrollTop = 0;
+  } else openPrompter();
+}
+$("lazyBack").onclick = () => show("list");
+$("lazyDone").onclick = () => { toggleDone(current.id, true); show("list"); };
+
+/* =================== PROMPTER TEXT =================== */
 let words = [], lines = [];
 const norm = s => s.toLowerCase().replace(/ё/g,"е").replace(/[^a-zа-я0-9-]/g,"").replace(/^-+|-+$/g,"");
-
+const tracked = t => { const n = norm(t); return n && !/\d/.test(n) ? n : ""; };   // цифры не отслеживаем
+function maxWordsPerLine(){
+  const width = window.innerWidth * S.w / 100;
+  return Math.max(3, Math.min(10, Math.round(width / (S.fs * 2.9))));
+}
 function build(text){
   const box = $("text"); box.innerHTML = ""; words = []; lines = [];
-  const paras = text.replace(/\r/g,"").split("\n");
-  for(const p of paras){
-    if(!p.trim()){ addPause(box); continue; }
-    // tokens: remarks [..] stay whole
+  const maxW = maxWordsPerLine();
+  for(const p of text.replace(/\r/g,"").split("\n")){
+    if(!p.trim()){ const d = document.createElement("div"); d.className = "pause"; box.appendChild(d); continue; }
     const toks = p.match(/\[[^\]]*\]|[^\s\[\]]+/g) || [];
     let cur = [], cnt = 0;
     const flush = () => { if(cur.length){ addLine(box, cur); cur = []; cnt = 0; } };
     for(let i=0;i<toks.length;i++){
-      const t = toks[i];
-      const isRm = t.startsWith("[");
-      cur.push(t); if(!isRm && norm(t)) cnt++;
-      const endsPunct = /[.,!?;:…—–]$/.test(t);
+      const t = toks[i]; cur.push(t); if(!t.startsWith("[")) cnt++;
       const left = toks.slice(i+1).filter(x=>!x.startsWith("[")).length;
-      if((cnt>=6 && left>=2) || cnt>=8 || (endsPunct && cnt>=3 && left>=2) || (/[.!?…]$/.test(t) && cnt>=1 && left>=1)) flush();
+      if((cnt>=maxW && left>=2) || cnt>=maxW+2 || (/[.!?…]$/.test(t) && cnt>=2 && left>=2)) flush();
     }
     flush();
   }
 }
-function addPause(box){
-  const d = document.createElement("div"); d.className="pause"; d.textContent="· · ·";
-  box.appendChild(d);
-}
 function addLine(box, toks){
-  const d = document.createElement("div"); d.className="ln";
-  const li = lines.length; const first = words.length;
+  const d = document.createElement("div"); d.className = "ln";
+  const li = lines.length, first = words.length;
   toks.forEach((t, i) => {
     if(i) d.appendChild(document.createTextNode(" "));
     const sp = document.createElement("span");
-    if(t.startsWith("[")){ sp.className="rm"; sp.textContent=t; }
-    else { sp.className="w"; sp.textContent=t; const n = norm(t);
-      if(n) words.push({norm:n, line:li, el:sp}); }
+    if(t.startsWith("[")){ sp.className = "rm"; sp.textContent = t; }
+    else { const n = tracked(t); sp.textContent = t;
+      if(n){ sp.className = "w"; words.push({norm:n, line:li, el:sp}); } else sp.className = "num"; }
     d.appendChild(sp);
   });
-  d.addEventListener("click", () => jumpToLine(li));
+  d.addEventListener("click", e => { e.stopPropagation(); jumpToLine(li); wake(); });
   lines.push({el:d, first, last:words.length-1});
   box.appendChild(d);
 }
 
-/* ---------- position & render ---------- */
-let pos = 0;          // подтверждённая распознаванием позиция (следующее слово)
-let shown = 0;        // то, что видит чтец: подтверждённое + небольшое опережение
-let curLine = -1, scrollLine = -1;
-let rate = 2.6, lastConfirmT = 0;   // слов в секунду, оценка по голосу
+/* =================== POSITION =================== */
+let pos = 0, shown = 0, curLine = -1, scrollLine = -1, rate = 2.6, lastConfirmT = 0;
 function setPos(p, opts){
-  const prev = pos;
-  pos = Math.max(0, Math.min(words.length, p));
+  const prev = pos; pos = Math.max(0, Math.min(words.length, p));
   const now = performance.now();
   if(pos > prev && lastConfirmT && !(opts && opts.jump)){
     const dt = (now - lastConfirmT)/1000;
     if(dt > 0.15 && dt < 3) rate = 0.7*rate + 0.3*Math.max(1.2, Math.min(6, (pos-prev)/dt));
   }
   lastConfirmT = now;
-  // не откатываем видимую позицию назад из-за опережения, кроме прыжков назад
   if((opts && opts.jump) || pos > shown || shown - pos > 4) render(pos);
 }
 function render(p){
   shown = Math.max(0, Math.min(words.length, p));
   for(let i=0;i<words.length;i++) words[i].el.classList.toggle("read", i<shown);
   const li = shown < words.length ? words[shown].line : lines.length-1;
-  if(li !== curLine){
-    curLine = li;
-    lines.forEach((l,i)=>{ l.el.classList.toggle("cur", i===li); l.el.classList.toggle("past", i<li); });
-  }
-  // прокрутка чуть раньше: когда до конца строки осталось 2 слова
+  if(li !== curLine){ curLine = li; lines.forEach((l,i)=>l.el.classList.toggle("past", i<li)); }
   const ahead = Math.min(words.length, shown + 2);
   const sl = ahead < words.length ? words[ahead].line : lines.length-1;
   if(sl !== scrollLine){ scrollLine = sl; scrollToLine(sl); }
+  $("pbar").style.width = (words.length ? Math.round(shown*100/words.length) : 0) + "%";
 }
-// Опережение: пока человек говорит, текст забегает вперёд не больше чем на 3 слова
-setInterval(()=>{
-  if(!listening || paused || S.mode!=="voice") return;
-  const now = performance.now();
-  const speaking = now - lastVoice < 350;
-  if(speaking){
-    const pred = pos + Math.floor(rate * Math.max(0, now - lastConfirmT - 150)/1000);
-    const target = Math.min(pos + 3, words.length, pred);
-    if(target > shown) render(target);
-  } else if(now - lastVoice > 800 && shown > pos){
-    render(pos);   // замолчал раньше, чем мы ожидали — возвращаемся к сказанному
-  }
-}, 80);
 function scrollToLine(li){
   if(li<0 || !lines[li]) return;
-  const H = window.innerHeight, anchor = H*0.30;
-  $("guide").style.top = anchor+"px";
-  const el = lines[li].el;
-  const y = el.offsetTop + el.offsetHeight/2;
+  const anchor = window.innerHeight * (window.innerHeight > window.innerWidth ? 0.30 : 0.36);
+  const el = lines[li].el, y = el.offsetTop + el.offsetHeight/2;
   $("track").style.transform = `translateY(${Math.round(anchor - y)}px)`;
 }
+function lineOf(p){ return p < words.length ? words[p].line : lines.length-1; }
 function jumpToLine(li){
+  li = Math.max(0, Math.min(lines.length-1, li));
+  while(lines[li] && lines[li].first > lines[li].last && li < lines.length-1) li++;
   if(!lines[li]) return;
-  const f = lines[li].first;
-  if(f > lines[li].last) return;
-  setPos(f, {jump:true}); uStart = f; lastHypLen = 0;
-  if(S.mode==="manual") manualAcc = 0;
+  setPos(lines[li].first, {jump:true}); uStart = pos; lastHypLen = 0; manualAcc = 0;
 }
 
-/* ---------- matching ---------- */
+/* =================== MATCHING =================== */
 let uStart = 0, lastHypLen = 0;
 function same(a,b){
   if(a===b) return true;
-  const m = Math.min(a.length,b.length);
-  if(m<4) return false;
+  const m = Math.min(a.length,b.length); if(m<4) return false;
   let k=0; while(k<m && a[k]===b[k]) k++;
   return k>=4 && k>=m-2;
 }
 function seqAt(s, tail){ for(let i=0;i<tail.length;i++){ if(!words[s+i] || !same(words[s+i].norm, tail[i])) return false; } return true; }
-
 function onHyp(text, isFinal){
-  const H = text.split(/\s+/).map(norm).filter(w => w && w!=="unk" && w!=="[unk]");
+  const H = text.split(/\s+/).map(norm).filter(w => w && w!=="unk");
   showHeard(text, isFinal);
   if(!H.length){ if(isFinal){ uStart = pos; lastHypLen = 0; } return; }
-
-  // 1) greedy alignment inside a small window
   let j = uStart;
-  for(const w of H){
-    for(let k=j; k<Math.min(words.length, j+6); k++){
-      if(same(words[k].norm, w)){ j = k+1; break; }
-    }
-  }
+  for(const w of H){ for(let k=j; k<Math.min(words.length, j+6); k++){ if(same(words[k].norm, w)){ j = k+1; break; } } }
   let cand = Math.max(pos, j), back = false;
-
-  // 2) skipped phrase: 3 heard words in a row further ahead
   if(H.length>=3 && H.length>lastHypLen){
     const tail = H.slice(-3);
     if(!(cand>=3 && seqAt(cand-3, tail))){
-      for(let s=pos; s<Math.min(words.length-2, pos+80); s++){
-        if(seqAt(s, tail)){ if(s+3>cand) cand = s+3; break; }
-      }
-      // 3) restarted a line: at most 2 lines back
-      const curL = pos<words.length ? words[pos].line : lines.length-1;
-      const fromL = Math.max(0, curL-2);
-      const from = lines[fromL] ? lines[fromL].first : 0;
-      if(cand===pos){
-        for(let s=Math.max(0,pos-3); s>=from; s--){
-          if(seqAt(s, tail) && s+3<pos){ cand = s+3; back = true; break; }
-        }
-      }
+      for(let s=pos; s<Math.min(words.length-2, pos+80); s++){ if(seqAt(s, tail)){ if(s+3>cand) cand = s+3; break; } }
+      const fromL = Math.max(0, lineOf(pos)-2), from = lines[fromL] ? lines[fromL].first : 0;
+      if(cand===pos){ for(let s=Math.max(0,pos-3); s>=from; s--){ if(seqAt(s, tail) && s+3<pos){ cand = s+3; back = true; break; } } }
     }
   }
   lastHypLen = H.length;
@@ -307,112 +472,68 @@ function onHyp(text, isFinal){
   if(isFinal){ uStart = pos; lastHypLen = 0; }
 }
 
-/* ---------- speech (Vosk) ---------- */
-// Полный адрес: распознаватель работает в отдельном потоке и иначе ищет модель в корне сайта, без /suflyor/.
-const MODEL_URL = new URL("model.tar.gz", location.href).href;
-let model = null, rec = null, ctx = null, stream = null, src = null, node = null;
-let listening = false, paused = false, lastVoice = 0, heard = "", heardFinal = "";
-let tModel = 0, tFirstPartial = 0, partials = 0;
-
-let modelInfo = "";
+/* =================== SPEECH (Vosk) =================== */
+const MODEL_URL = new URL("model.tar.gz", location.href).href;   // полный адрес: распознаватель работает в отдельном потоке
+let model = null, modelLoading = null, rec = null, actx = null, stream = null, src = null, node = null;
+let listening = false, running = false, lastVoice = 0, heard = "", heardFinal = "", modelInfo = "";
 navigator.serviceWorker && navigator.serviceWorker.addEventListener("message", e => {
   const d = e.data || {};
   if(d.type==="model-progress"){
-    const mb = x => (x/1048576).toFixed(1);
-    modelInfo = d.total ? `скачано ${mb(d.loaded)} из ${mb(d.total)} МБ` : `скачано ${mb(d.loaded)} МБ`;
-    if(d.done) modelInfo = "скачано, распаковываю и сохраняю в телефон…";
+    const mb = x => (x/1048576).toFixed(0);
+    modelInfo = d.done ? "распаковываю…" : (d.total ? `${mb(d.loaded)} из ${mb(d.total)} МБ` : `${mb(d.loaded)} МБ`);
+    overlay(`Загружаю распознавание · ${modelInfo}`);
   }
 });
-async function checkModelFile(){
-  try{
-    const r = await fetch(MODEL_URL, {method:"HEAD", cache:"no-store"});
-    if(!r.ok) return `файл модели не найден на сайте (код ${r.status})`;
-    const len = +r.headers.get("content-length");
-    if(len && len < 1000000) return `файл модели слишком маленький (${len} байт)`;
-    return "";
-  }catch(e){ return navigator.onLine ? "" : "нет интернета, а модель ещё не скачана"; }
+function loadModel(){
+  if(model) return Promise.resolve(model);
+  if(modelLoading) return modelLoading;
+  if(typeof Vosk==="undefined") return Promise.reject(new Error("библиотека распознавания не загрузилась"));
+  modelLoading = new Promise((resolve, reject) => {
+    const m = new Vosk.Model(MODEL_URL);
+    m.on("load", msg => msg.result ? resolve(m) : reject(new Error("модель не открылась")));
+    m.on("error", msg => reject(new Error(msg.error || "ошибка загрузки")));
+    try{ m.worker.addEventListener("error", ev => reject(new Error("сбой распознавателя: "+(ev.message||"")))); }catch(e){}
+    setTimeout(() => reject(new Error("не уложилась в 5 минут")), 300000);
+  }).then(m => { model = m; return m; }, e => { modelLoading = null; throw e; });
+  return modelLoading;
 }
-async function loadModel(){
-  if(model) return model;
-  if(typeof Vosk==="undefined") throw new Error("библиотека распознавания не загрузилась");
-  const t0 = performance.now();
-  modelInfo = "";
-  status("Проверяю файл модели…", "");
-  const problem = await checkModelFile();
-  if(problem) throw new Error(problem);
-  const tick = setInterval(()=>{
-    const sec = Math.round((performance.now()-t0)/1000);
-    status(`Загружаю модель… ${sec} с${modelInfo ? " · "+modelInfo : ""}`, "");
-  }, 500);
-  try{
-    model = await new Promise((resolve, reject) => {
-      const m = new Vosk.Model(MODEL_URL);
-      m.on("load", msg => msg.result ? resolve(m) : reject(new Error("модель не открылась")));
-      m.on("error", msg => reject(new Error(msg.error || "ошибка при загрузке модели")));
-      try{ m.worker.addEventListener("error", ev => reject(new Error("сбой распознавателя: "+(ev.message||"нехватка памяти?")))); }catch(e){}
-      setTimeout(() => reject(new Error("не уложилась в 5 минут")), 300000);
-    });
-  } finally { clearInterval(tick); }
-  tModel = (performance.now()-t0)/1000;
-  status(`Модель готова за ${tModel.toFixed(1)} с`, "ok");
-  return model;
-}
-async function resetModel(){
-  try{ model && model.terminate(); }catch(e){}
-  model = null;
-  await new Promise(res => { try{ const r = indexedDB.deleteDatabase("/vosk"); r.onsuccess = r.onerror = r.onblocked = () => res(); }catch(e){ res(); } });
-  status("Модель удалена из телефона. Нажмите «Загрузить модель».", "");
-}
-
 function grammar(){
-  const set = new Set();
-  for(const w of words){ set.add(w.norm); }
-  // ё-variants from the original text
-  ($("script").value.toLowerCase().match(/[а-яё-]+/g)||[]).forEach(t=>{ const c=t.replace(/^-+|-+$/g,""); if(c) set.add(c); });
-  const phrases = [];
-  lines.forEach(l => { const ws = words.slice(l.first, l.last+1).map(w=>w.norm); if(ws.length) phrases.push(ws.join(" ")); });
+  const set = new Set(words.map(w=>w.norm));
+  ((current && current.speech || "").toLowerCase().match(/[а-яё-]+/g)||[]).forEach(t=>{ const c=t.replace(/^-+|-+$/g,""); if(c) set.add(c); });
+  const phrases = lines.map(l => words.slice(l.first, l.last+1).map(w=>w.norm).join(" ")).filter(Boolean);
   return JSON.stringify([...phrases, ...set, "[unk]"]);
 }
-
-async function startMic(){
-  ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
-  if(ctx.state!=="running") await ctx.resume();
-  stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true, channelCount:1}});
-  await loadModel();
-  makeRecognizer();
-  src = ctx.createMediaStreamSource(stream);
-  node = ctx.createScriptProcessor(1024, 1, 1);
-  node.onaudioprocess = e => {
-    if(!listening || paused || !rec) return;
-    const d = e.inputBuffer.getChannelData(0);
-    let peak = 0; for(let i=0;i<d.length;i+=8){ const a=Math.abs(d[i]); if(a>peak) peak=a; }
-    if(peak>0.04) lastVoice = performance.now();
-    try{ rec.acceptWaveformFloat(to16k(d, ctx.sampleRate), 16000); }catch(err){ dbg("ошибка: "+err); }
-  };
-  src.connect(node); node.connect(ctx.destination);
-  listening = true;
-}
-// Модели хватает 16 кГц: втрое меньше работы распознавателю, чем 48 кГц с микрофона
 function to16k(d, sr){
   if(sr === 16000) return new Float32Array(d);
   const ratio = sr / 16000, n = Math.floor(d.length / ratio), out = new Float32Array(n);
-  for(let i=0;i<n;i++){
-    const a = Math.floor(i*ratio), b = Math.min(d.length, Math.floor((i+1)*ratio));
-    let sum = 0; for(let k=a;k<b;k++) sum += d[k];
-    out[i] = sum / Math.max(1, b-a);
-  }
+  for(let i=0;i<n;i++){ const a = Math.floor(i*ratio), b = Math.min(d.length, Math.floor((i+1)*ratio)); let s = 0; for(let k=a;k<b;k++) s += d[k]; out[i] = s/Math.max(1,b-a); }
   return out;
+}
+async function startMic(){
+  actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+  if(actx.state!=="running") await actx.resume();
+  if(!stream) stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true, channelCount:1}});
+  overlay("Загружаю распознавание…");
+  await loadModel();
+  overlay("");
+  makeRecognizer();
+  src = actx.createMediaStreamSource(stream);
+  node = actx.createScriptProcessor(1024, 1, 1);
+  node.onaudioprocess = e => {
+    if(!listening || !running || !rec) return;
+    const d = e.inputBuffer.getChannelData(0);
+    let peak = 0; for(let i=0;i<d.length;i+=8){ const a=Math.abs(d[i]); if(a>peak) peak=a; }
+    if(peak>0.04) lastVoice = performance.now();
+    try{ rec.acceptWaveformFloat(to16k(d, actx.sampleRate), 16000); }catch(err){}
+  };
+  src.connect(node); node.connect(actx.destination);
+  listening = true;
 }
 function makeRecognizer(){
   if(rec){ try{ rec.remove(); }catch(e){} }
-  rec = S.free ? new model.KaldiRecognizer(16000) : new model.KaldiRecognizer(16000, grammar());
-  rec.on("partialresult", m => {
-    const t = (m.result && m.result.partial) || "";
-    if(t){ partials++; if(!tFirstPartial) tFirstPartial = performance.now(); }
-    if(!paused) onHyp(t, false);
-  });
-  rec.on("result", m => { const t = (m.result && m.result.text) || ""; if(!paused) onHyp(t, true); });
-  rec.on("error", m => dbg("ошибка распознавания: "+(m.error||"")));
+  rec = new model.KaldiRecognizer(16000, grammar());
+  rec.on("partialresult", m => { if(running) onHyp((m.result && m.result.partial) || "", false); });
+  rec.on("result", m => { if(running) onHyp((m.result && m.result.text) || "", true); });
 }
 function stopMic(){
   listening = false;
@@ -421,115 +542,157 @@ function stopMic(){
   node = src = stream = null;
   if(rec){ try{ rec.remove(); }catch(e){} rec = null; }
 }
-
-/* ---------- manual mode ---------- */
-let manualTimer = null, manualAcc = 0, lastT = 0;
-function startManual(){
-  lastT = performance.now(); manualAcc = 0;
-  manualTimer = setInterval(()=>{
-    const now = performance.now(), dt = (now-lastT)/1000; lastT = now;
-    if(paused) return;
-    manualAcc += dt * S.wpm/60;
-    if(manualAcc>=1){ const n = Math.floor(manualAcc); manualAcc -= n; setPos(pos+n); }
-  }, 100);
-}
-function stopManual(){ clearInterval(manualTimer); manualTimer = null; }
-
-/* ---------- wake lock ---------- */
-let wake = null;
-async function keepAwake(){ try{ if("wakeLock" in navigator){ wake = await navigator.wakeLock.request("screen"); } }catch(e){} }
-document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible" && !$("prompter").classList.contains("hidden")) keepAwake(); });
-
-/* ---------- UI ---------- */
-function status(t, cls){ const s=$("status"); s.textContent=t; s.className="status "+(cls||""); }
-function showHeard(t, fin){ if(fin){ heardFinal = t || heardFinal; heard=""; } else heard = t; renderDebug(); }
-let dbgExtra = "";
-function dbg(t){ dbgExtra = t; renderDebug(); }
-function renderDebug(){
-  if(!S.debug) return;
-  const tail = s => s.split(/\s+/).slice(-8).join(" ");
-  $("debug").textContent =
-    `слышу: ${tail(heard) || "—"}\nпоследнее: ${tail(heardFinal) || "—"}\n`+
-    `слово ${Math.min(pos,words.length)}/${words.length} (+${Math.max(0,shown-pos)}) · ${rate.toFixed(1)} сл/с · ${ctx?ctx.sampleRate:"—"}→16000 Гц · модель ${tModel?tModel.toFixed(1)+" с":"—"}`+
-    (S.free?" · без словаря":"")+(dbgExtra?`\n${dbgExtra}`:"");
-}
+// опережение до 3 слов, пока человек говорит
 setInterval(()=>{
-  const m = $("mic"); if(!m) return;
-  m.className = !listening ? (S.mode==="voice" && !$("prompter").classList.contains("hidden") ? "off" : "") :
-    (performance.now()-lastVoice<400 ? "voice" : "on");
+  if(!listening || !running || S.mode!=="voice") return;
+  const now = performance.now();
+  if(now - lastVoice < 350){
+    const target = Math.min(pos + 3, words.length, pos + Math.floor(rate * Math.max(0, now - lastConfirmT - 150)/1000));
+    if(target > shown) render(target);
+  } else if(now - lastVoice > 800 && shown > pos) render(pos);
+}, 80);
+setInterval(()=>{
+  const b = $("modeBtn"); if(!b) return;
+  b.classList.toggle("listening", S.mode==="voice" && listening && running);
+  b.classList.toggle("voice", S.mode==="voice" && listening && running && performance.now()-lastVoice < 400);
 }, 120);
 
-function applyLook(){
-  document.documentElement.style.setProperty("--fs", S.fs+"px");
-  document.documentElement.style.setProperty("--w", S.w+"%");
-  $("fs").value=S.fs; $("fsVal").textContent=S.fs; $("w").value=S.w; $("wVal").textContent=S.w+"%";
-  $("wpm").value=S.wpm; $("wpmVal").textContent=S.wpm;
-  document.querySelectorAll("#modeSeg button").forEach(b=>b.classList.toggle("on", b.dataset.mode===S.mode));
-  $("wpmRow").classList.toggle("hidden", S.mode!=="manual");
-  $("showDebug").checked = S.debug;
-  requestAnimationFrame(()=>scrollToLine(scrollLine));
+/* =================== MANUAL =================== */
+let manualTimer = null, manualAcc = 0, lastT = 0;
+function tickManual(){
+  const now = performance.now(), dt = (now-lastT)/1000; lastT = now;
+  if(!running || S.mode!=="manual") return;
+  manualAcc += dt * S.wpm/60;
+  if(manualAcc>=1){ const n = Math.floor(manualAcc); manualAcc -= n; setPos(pos+n); }
 }
-document.querySelectorAll("#modeSeg button").forEach(b=>b.onclick=()=>{ S.mode=b.dataset.mode; store.set("mode",S.mode); applyLook(); });
-$("wpm").oninput = e=>{ S.wpm=+e.target.value; store.set("wpm",S.wpm); applyLook(); };
-$("fs").oninput = e=>{ S.fs=+e.target.value; store.set("fs",S.fs); applyLook(); };
-$("w").oninput = e=>{ S.w=+e.target.value; store.set("w",S.w); applyLook(); };
-$("showDebug").onchange = e=>{ S.debug=e.target.checked; store.set("debug",S.debug); };
-$("freeAsr").onchange = e=>{ S.free=e.target.checked; };
-$("script").oninput = e=> store.set("script", e.target.value);
-$("fsMinus").onclick = ()=>{ S.fs=Math.max(24,S.fs-4); store.set("fs",S.fs); applyLook(); };
-$("fsPlus").onclick = ()=>{ S.fs=Math.min(72,S.fs+4); store.set("fs",S.fs); applyLook(); };
-window.addEventListener("resize", ()=>scrollToLine(scrollLine));
 
-$("loadBtn").onclick = async ()=>{
-  $("loadBtn").disabled = true;
-  try{ await loadModel(); }catch(e){ model = null; status("Не загрузилась модель: "+(e.message||e)+". Пришлите скриншот.", "bad"); }
-  $("loadBtn").disabled = false;
-};
+/* =================== PROMPTER UI =================== */
+let wakeLock = null;
+async function keepAwake(){ try{ if("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); }catch(e){} }
+document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible" && !$("prompter").classList.contains("hidden")) keepAwake(); });
 
-$("resetBtn").onclick = async ()=>{ $("resetBtn").disabled = true; await resetModel(); $("resetBtn").disabled = false; };
-
-$("startBtn").onclick = async ()=>{
-  const text = $("script").value.trim();
-  if(!text){ status("Вставьте текст", "bad"); return; }
-  $("startBtn").disabled = true;
-  build(text); curLine = -1; scrollLine = -1; pos = 0; shown = 0; lastConfirmT = 0; uStart = 0; lastHypLen = 0; heard = heardFinal = dbgExtra = "";
-  if(S.mode==="voice"){
-    try{ await startMic(); }
-    catch(e){
-      status("Микрофон или распознавание не запустились: "+(e.message||e)+". Включаю ручную скорость.", "bad");
-      S.mode = "manual"; applyLook();
-    }
+function overlay(t){ const o = $("overlay"); o.textContent = t; o.classList.toggle("hidden", !t); }
+function showHeard(t, fin){ if(fin){ heardFinal = t || heardFinal; heard = ""; } else heard = t; renderDebug(); }
+function renderDebug(){
+  const d = $("debug"); d.classList.toggle("hidden", !S.debug); if(!S.debug) return;
+  const tail = s => s.split(/\s+/).slice(-8).join(" ");
+  d.textContent = `слышу: ${tail(heard)||"—"}\nпоследнее: ${tail(heardFinal)||"—"}\nслово ${Math.min(pos,words.length)}/${words.length} (+${Math.max(0,shown-pos)}) · ${rate.toFixed(1)} сл/с`;
+}
+function applyLook(){
+  const r = document.documentElement.style;
+  r.setProperty("--fs", S.fs+"px"); r.setProperty("--w", S.w+"%");
+  $("fs").value = S.fs; $("fsVal").textContent = S.fs; $("w").value = S.w; $("wVal").textContent = S.w+"%";
+  $("wpm").value = S.wpm; $("wpmVal").textContent = S.wpm;
+  $("mirror").checked = S.mirror; $("countOn").checked = S.countOn; $("showDebug").checked = S.debug;
+  $("text").classList.toggle("mirror", S.mirror);
+  $("modeTxt").textContent = S.mode==="voice" ? "За голосом" : `Скорость · ${S.wpm}`;
+  $("ver").textContent = "Версия " + VERSION;
+}
+function rebuild(){
+  if(!current) return;
+  const keep = pos;
+  build(current.speech); curLine = -1; scrollLine = -1;
+  setPos(Math.min(keep, words.length), {jump:true}); uStart = pos; lastHypLen = 0;
+  if(rec && listening) makeRecognizer();
+}
+async function openPrompter(){
+  show("prompter"); applyLook();
+  build(current.speech); curLine = -1; scrollLine = -1; pos = 0; shown = 0; lastConfirmT = 0; uStart = 0; lastHypLen = 0; heard = heardFinal = "";
+  setPos(0, {jump:true}); renderDebug(); keepAwake();
+  setRunning(false); wake(true);
+  if(S.mode==="voice") await ensureVoice();
+}
+async function ensureVoice(){
+  if(listening) { makeRecognizer(); return true; }
+  try{ await startMic(); return true; }
+  catch(e){
+    overlay("");
+    flash("Голос не запустился: " + (e.message||e) + ". Включаю «Скорость».");
+    S.mode = "manual"; store.set("mode", S.mode); applyLook(); return false;
   }
-  $("startBtn").disabled = false;
-  $("editor").classList.add("hidden"); $("prompter").classList.remove("hidden");
-  $("debug").classList.toggle("hidden", !S.debug);
-  applyLook(); scrollLine = -1; setPos(0, {jump:true}); renderDebug(); keepAwake();
-  await countdown();
-  paused = false; $("pauseBtn").textContent = "⏸";
-  if(S.mode==="manual") startManual();
-  fadeBarSoon();
-};
-
+}
+function setRunning(v){
+  running = v;
+  $("playIco").innerHTML = v ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 4v16l13-8z"/>';
+  clearInterval(manualTimer); manualTimer = null;
+  if(v){ uStart = pos; lastHypLen = 0; lastT = performance.now(); manualTimer = setInterval(tickManual, 100); fadeSoon(); }
+  else wake(true);
+}
 function countdown(){
   return new Promise(res=>{
-    paused = true; const c = $("count"); c.classList.remove("hidden"); let n = 3; c.textContent = n;
+    if(!S.countOn) return res();
+    const c = $("count"); c.classList.remove("hidden"); let n = 3; c.textContent = n;
     const t = setInterval(()=>{ n--; if(n<=0){ clearInterval(t); c.classList.add("hidden"); res(); } else c.textContent = n; }, 1000);
   });
 }
-$("pauseBtn").onclick = ()=>{ paused = !paused; $("pauseBtn").textContent = paused ? "▶" : "⏸"; if(!paused){ uStart = pos; lastHypLen = 0; lastT = performance.now(); } };
-$("restartBtn").onclick = async ()=>{ setPos(0, {jump:true}); uStart = 0; lastHypLen = 0; manualAcc = 0; if(rec && listening) makeRecognizer(); };
-$("closeBtn").onclick = ()=>{
-  stopManual(); stopMic(); paused = false;
-  try{ wake && wake.release(); }catch(e){} wake = null;
-  $("prompter").classList.add("hidden"); $("editor").classList.remove("hidden");
-  status(partials ? `Распознано фрагментов: ${partials}` : "", "");
+$("playBtn").onclick = async e => {
+  e.stopPropagation();
+  if(running){ setRunning(false); return; }
+  if(S.mode==="voice" && !listening){ const ok = await ensureVoice(); if(!ok) return; }
+  if(pos >= words.length) jumpToLine(0);
+  await countdown();
+  setRunning(true);
 };
+$("prevBtn").onclick = e => { e.stopPropagation(); const li = lineOf(shown); jumpToLine(shown > lines[li].first ? li : li-1); wake(); };
+$("nextBtn").onclick = e => { e.stopPropagation(); jumpToLine(lineOf(shown)+1); wake(); };
+$("doneBtn").onclick = e => { e.stopPropagation(); toggleDone(current.id, true); closePrompter(); flash("Снято ✓ " + current.title); };
+$("pBack").onclick = e => { e.stopPropagation(); closePrompter(); };
+$("modeBtn").onclick = async e => {
+  e.stopPropagation();
+  S.mode = S.mode==="voice" ? "manual" : "voice"; store.set("mode", S.mode); applyLook();
+  if(S.mode==="voice") await ensureVoice();
+  uStart = pos; lastHypLen = 0; manualAcc = 0; wake();
+};
+function closePrompter(){
+  setRunning(false); stopMic(); overlay("");
+  try{ wakeLock && wakeLock.release(); }catch(e){} wakeLock = null;
+  closeSheets(); renderList(); show("list");
+}
+/* panel autohide */
 let fadeT = null;
-function fadeBarSoon(){ clearTimeout(fadeT); $("bar").classList.remove("faded"); fadeT = setTimeout(()=>$("bar").classList.add("faded"), 3000); }
-$("bar").addEventListener("click", fadeBarSoon, true);
-$("prompter").addEventListener("touchstart", fadeBarSoon, {passive:true});
+function wake(stay){
+  clearTimeout(fadeT);
+  $("panel").classList.remove("faded"); $("ptop").classList.remove("faded");
+  if(!stay) fadeSoon();
+}
+function fadeSoon(){
+  clearTimeout(fadeT);
+  fadeT = setTimeout(()=>{ if(running && !openSheet){ $("panel").classList.add("faded"); $("ptop").classList.add("faded"); } }, 2500);
+}
+$("prompter").addEventListener("click", () => { if($("panel").classList.contains("faded")) wake(); });
+$("panel").addEventListener("click", e => { e.stopPropagation(); wake(); });
 
-applyLook();
+/* sheets */
+let openSheet = null;
+function openS(id){ closeSheets(); openSheet = id; $(id).classList.remove("hidden"); $("scrim").classList.remove("hidden"); wake(true); }
+function closeSheets(){ ["fontSheet","setSheet","editSheet"].forEach(s=>$(s).classList.add("hidden")); $("scrim").classList.add("hidden"); openSheet = null; if(running) fadeSoon(); }
+$("scrim").onclick = closeSheets;
+$("fontBtn").onclick = e => { e.stopPropagation(); openS("fontSheet"); };
+$("setBtn").onclick = e => { e.stopPropagation(); openS("setSheet"); };
+$("editBtn").onclick = e => { e.stopPropagation(); setRunning(false); $("editText").value = current.speech; openS("editSheet"); };
+$("editCancel").onclick = closeSheets;
+$("editSave").onclick = () => {
+  current.speech = $("editText").value; store.set("plan", plan);
+  closeSheets(); rebuild(); flash("Текст сохранён");
+};
+let rebuildT = null;
+const later = () => { clearTimeout(rebuildT); rebuildT = setTimeout(rebuild, 250); };
+$("fs").oninput = e => { S.fs = +e.target.value; store.set("fs", S.fs); applyLook(); later(); };
+$("w").oninput = e => { S.w = +e.target.value; store.set("w", S.w); applyLook(); later(); };
+$("wpm").oninput = e => { S.wpm = +e.target.value; store.set("wpm", S.wpm); applyLook(); };
+$("mirror").onchange = e => { S.mirror = e.target.checked; store.set("mirror", S.mirror); applyLook(); };
+$("countOn").onchange = e => { S.countOn = e.target.checked; store.set("countOn", S.countOn); };
+$("showDebug").onchange = e => { S.debug = e.target.checked; store.set("debug", S.debug); renderDebug(); };
+$("toStart").onclick = () => { jumpToLine(0); closeSheets(); };
+$("resetModel").onclick = async () => {
+  stopMic(); try{ model && model.terminate(); }catch(e){} model = null; modelLoading = null;
+  await new Promise(res => { try{ const r = indexedDB.deleteDatabase("/vosk"); r.onsuccess = r.onerror = r.onblocked = () => res(); }catch(e){ res(); } });
+  closeSheets(); flash("Распознавание удалено, скачается при следующем запуске");
+  if(S.mode==="voice") ensureVoice();
+};
+window.addEventListener("resize", () => { if(!$("prompter").classList.contains("hidden")) later(); });
+
+applyLook(); renderList(); show("list");
 if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").catch(()=>{}); }
 </script>
 </body>
