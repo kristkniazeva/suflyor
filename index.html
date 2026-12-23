@@ -139,6 +139,31 @@
   .ed-l{font-size:13px;color:var(--dim);text-transform:uppercase;letter-spacing:.08em;margin:20px 0 8px;display:flex;justify-content:space-between;align-items:center}
   .ed-c{font-size:16px;line-height:1.5;color:var(--soft);white-space:pre-wrap;background:var(--card);border-radius:14px;padding:14px}
   input.ed-in, textarea.ed-in{width:100%;font:inherit;font-size:17px;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;line-height:1.45}
+
+  /* ---------- calendar ---------- */
+  .chips{display:flex;gap:6px;overflow-x:auto;margin:12px 0 4px;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+  .chip{flex:none;padding:7px 12px;border-radius:999px;background:var(--card2);color:var(--soft);font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px}
+  .chip.on{background:#2e2216;color:var(--accent2)}
+  .chip i,.dot{display:inline-block;width:8px;height:8px;border-radius:50%}
+  .mhead{display:flex;align-items:center;justify-content:space-between;margin:12px 0 8px}
+  .mhead b{font-size:19px}
+  .mhead button{width:40px;height:40px;border-radius:50%;background:var(--card2);font-size:20px}
+  .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .grid .wd{font-size:12px;color:var(--dim);text-align:center;padding:2px 0 4px}
+  .day{background:var(--card);border-radius:12px;min-height:52px;padding:6px 2px 4px;text-align:center;font-size:15px;display:flex;flex-direction:column;align-items:center;gap:4px}
+  .day.out{opacity:.35}
+  .day.today{outline:1px solid var(--accent)}
+  .day.sel{background:#2e2216;color:var(--accent2)}
+  .day .dots{display:flex;gap:2px;flex-wrap:wrap;justify-content:center;max-width:40px}
+  .day .dot{width:6px;height:6px}
+  .dayh{margin:20px 0 4px;font-size:17px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+  .tag.urg{background:#3a1414;color:#ff9b93}
+  .seg{display:flex;flex-wrap:wrap;gap:6px}
+  .seg button{padding:10px 14px;border-radius:12px;background:var(--card2);color:var(--soft);font-size:15px;font-weight:600}
+  .seg button.on{background:#2e2216;color:var(--accent2)}
+  #task{padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 30px)}
+  #task input[type=date],#task input[type=time]{-webkit-appearance:none;appearance:none;min-height:50px}
+  .tt-row{display:flex;gap:10px}.tt-row>*{flex:1}
 </style>
 </head>
 <body>
@@ -160,7 +185,7 @@
   <div id="appTop">
     <div class="top">
       <div><h1 id="tabTitle">Тексты</h1><div class="who"><span id="syncDot"></span><span id="who"></span> · <button id="logoutBtn">выйти</button> · <span id="verTop"></span></div></div>
-      <button class="pill" id="pasteBtn">Вставить план</button>
+      <button class="pill" id="pasteBtn">Вставить план</button><button class="pill hidden" id="addTaskBtn">+ Дело</button>
     </div>
   </div>
   <div class="wrap" style="padding:0 16px">
@@ -172,7 +197,7 @@
     </div>
   </div>
   <div id="appBody"></div>
-  <nav class="tabbar"><button data-tab="texts" class="on">Тексты</button><button data-tab="prompter">Суфлёр</button></nav>
+  <nav class="tabbar"><button data-tab="cal">Календарь</button><button data-tab="texts" class="on">Тексты</button><button data-tab="prompter">Суфлёр</button></nav>
 </section>
 
 <!-- ============ EDITOR ============ -->
@@ -215,6 +240,35 @@
   </div>
 </section>
 
+
+
+<!-- ============ TASK ============ -->
+<section id="task" class="screen hidden">
+  <div class="wrap">
+    <div class="top">
+      <button class="back" id="tBack" aria-label="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="small" id="tMeta"></div>
+      <div style="width:44px"></div>
+    </div>
+    <div class="ed-l"><span>Что сделать</span></div>
+    <input class="ed-in" id="tTitle" placeholder="Например: созвон с обжарщиком">
+    <div class="tt-row">
+      <div><div class="ed-l"><span>Дата</span></div><input class="ed-in" type="date" id="tDate"></div>
+      <div><div class="ed-l"><span>Время</span><button class="pill ghost sm" id="tNoTime">без</button></div><input class="ed-in" type="time" id="tTime"></div>
+    </div>
+    <div class="small" id="tRemind" style="margin-top:8px"></div>
+    <div class="ed-l"><span>Проект</span></div>
+    <div class="seg" id="tProj"></div>
+    <div class="ed-l"><span>Кто делает</span></div>
+    <div class="seg" id="tWho"></div>
+    <div class="ed-l"><span>Срочность</span></div>
+    <div class="seg" id="tUrg"><button data-v="0">Несрочно</button><button data-v="1">Срочно</button></div>
+    <div class="ed-l"><span>Заметка</span></div>
+    <textarea class="ed-in" id="tNote" style="min-height:110px"></textarea>
+    <div class="btns" style="margin-top:22px"><button class="pill" id="tSave">Сохранить</button><button class="pill ghost" id="tDone">Сделано</button><button class="pill ghost hidden" id="tDel" style="color:var(--bad)">Удалить</button></div>
+    <div class="msg" id="tMsg"></div>
+  </div>
+</section>
 
 <!-- ============ PROMPTER ============ -->
 <section id="prompter" class="hidden">
@@ -269,7 +323,7 @@
 <script src="vosk.js"></script>
 <script>
 "use strict";
-const VERSION = "11";
+const VERSION = "12";
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem("sf_"+k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -360,13 +414,16 @@ const itemsCol = FB.collection(db, "items");
 const docId = id => id.replace(/\//g, "∕").slice(0, 400) || "x";
 
 let items = [];          // all reels, ordered as in the plan
+let tasks = [], unsubT = null;
+const tasksCol = FB.collection(db, "tasks");
 let user = null, unsub = null, gotFirst = false;
 const NAMES = { "kristkniazeva@gmail.com": "Кристина", "chernyimarlin001@gmail.com": "Ярослав" };
 
 function startAuth(){ FB.onAuthStateChanged(auth, u => {
   user = u;
   if(unsub){ unsub(); unsub = null; }
-  if(!u){ items = []; show("login"); return; }
+  if(unsubT){ unsubT(); unsubT = null; }
+  if(!u){ items = []; tasks = []; show("login"); return; }
   show("app"); setTab(store.get("tab","texts"));
   $("who").textContent = (NAMES[u.email] || u.email);
   gotFirst = false; renderAll();
@@ -380,6 +437,10 @@ function startAuth(){ FB.onAuthStateChanged(auth, u => {
     if(err.code === "permission-denied"){ $("appBody").innerHTML = `<div class="empty">У этого аккаунта нет доступа к приложению.<br><br><button class="pill ghost" id="denyOut">Выйти</button></div>`; $("denyOut").onclick = () => FB.signOut(auth); }
     else flash("Ошибка связи с базой: " + err.code);
   });
+  unsubT = FB.onSnapshot(tasksCol, snap => {
+    tasks = snap.docs.map(d => ({ _doc: d.id, ...d.data() }));
+    renderAll();
+  }, err => { if(err.code !== "permission-denied") flash("Ошибка связи с базой: " + err.code); });
 }); }
 
 /* login */
@@ -441,13 +502,15 @@ async function importPlan(text){
 }
 
 /* =================== SCREENS =================== */
-function show(id){ ["login","app","editor","lazy","prompter"].forEach(s => $(s).classList.toggle("hidden", s !== id)); }
+function show(id){ ["login","app","editor","lazy","prompter","task"].forEach(s => $(s).classList.toggle("hidden", s !== id)); }
 let tab = "texts";
 function setTab(t){
   tab = t; store.set("tab", t);
   document.querySelectorAll(".tabbar button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
-  $("tabTitle").textContent = t === "texts" ? "Тексты" : "Суфлёр";
+  $("tabTitle").textContent = t === "texts" ? "Тексты" : t === "cal" ? "Календарь" : "Суфлёр";
   $("pasteBtn").classList.toggle("hidden", t !== "texts");
+  $("addTaskBtn").classList.toggle("hidden", t !== "cal");
+  if(t !== "texts") $("pasteBox").classList.add("hidden");
   renderAll();
 }
 document.querySelectorAll(".tabbar button").forEach(b => b.onclick = () => setTab(b.dataset.tab));
@@ -459,6 +522,7 @@ function renderAll(){
   if($("app").classList.contains("hidden")) return;
   const body = $("appBody");
   if(!gotFirst){ body.innerHTML = `<div class="empty">Загружаю…</div>`; return; }
+  if(tab === "cal"){ renderCal(body); return; }
   if(tab === "texts") renderTexts(body); else renderPrompterList(body);
   body.querySelectorAll(".row").forEach(r => {
     const it = items.find(x => x._doc === r.dataset.id); if(!it) return;
@@ -508,6 +572,183 @@ function rowHtml(x, checked, isTexts){
     <button class="check" aria-label="${isTexts?"Текст готов":"Снято"}">${checkSvg}</button>
   </div>`;
 }
+
+
+/* =================== CALENDAR =================== */
+const PROJ = [
+  {id:"mezhdu", name:"Между",   color:"#f08a24", remind:"за сутки и за час"},
+  {id:"coffee", name:"Кофейня", color:"#b07a4f", remind:"за сутки и за час"},
+  {id:"terra",  name:"Терра",   color:"#4cc37a", remind:"за сутки и за час"},
+  {id:"family", name:"Семья",   color:"#5b9cf0", remind:"за 3 часа и за 30 минут"}
+];
+const projOf = id => PROJ.find(p => p.id === id) || PROJ[0];
+const WHO = [{id:"k", name:"Кристина"},{id:"y", name:"Ярослав"},{id:"both", name:"Оба"}];
+const myWho = () => user && user.email === "chernyimarlin001@gmail.com" ? "y" : "k";
+const pad = n => String(n).padStart(2,"0");
+const isoOf = d => d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const todayIso = () => isoOf(new Date());
+// "Ср 24.12" → ISO, year chosen nearest to today
+function itemIso(dateStr){
+  const m = String(dateStr||"").match(/(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?/);
+  if(!m) return "";
+  const day = +m[1], mon = +m[2];
+  if(m[3]){ let y = +m[3]; if(y < 100) y += 2000; return y+"-"+pad(mon)+"-"+pad(day); }
+  const now = new Date(); let best = null;
+  for(const y of [now.getFullYear()-1, now.getFullYear(), now.getFullYear()+1]){
+    const d = new Date(y, mon-1, day), diff = Math.abs(d - now);
+    if(!best || diff < best.diff) best = {y, diff};
+  }
+  return best.y+"-"+pad(mon)+"-"+pad(day);
+}
+let calMonth = (() => { const d = new Date(); return {y:d.getFullYear(), m:d.getMonth()}; })();
+let calSel = todayIso();
+let calProj = store.get("calProj","all"), calMine = store.get("calMine", false);
+function visibleTasks(){
+  return tasks.filter(t => (calProj === "all" || t.project === calProj) && (!calMine || t.who === myWho() || t.who === "both"));
+}
+function visibleItems(){
+  if(calProj !== "all" && calProj !== "mezhdu") return [];
+  if(calMine) return [];
+  return items.filter(x => !x.reserve && itemIso(x.date));
+}
+const MONTHS = ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
+const MONTHS_G = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
+const WD = ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"];
+const WD_FULL = ["воскресенье","понедельник","вторник","среда","четверг","пятница","суббота"];
+function dayTitle(iso){
+  const [y,m,d] = iso.split("-").map(Number); const dt = new Date(y, m-1, d);
+  const t = iso === todayIso() ? "Сегодня, " : "";
+  return t + d + " " + MONTHS_G[m-1] + ", " + WD_FULL[dt.getDay()];
+}
+function sortTasks(a, b){
+  if(!!a.done !== !!b.done) return a.done ? 1 : -1;
+  if(!!a.urgent !== !!b.urgent) return a.urgent ? -1 : 1;
+  return (a.time || "99:99").localeCompare(b.time || "99:99");
+}
+function renderCal(body){
+  const vt = visibleTasks(), vi = visibleItems();
+  const byDay = {};
+  vt.forEach(t => { if(t.date) (byDay[t.date] = byDay[t.date] || []).push(projOf(t.project).color + (t.done ? "55" : "")); });
+  vi.forEach(x => { const k = itemIso(x.date); (byDay[k] = byDay[k] || []).push(x.kind === "post" ? "#c7a8ff" : "#f08a24"); });
+
+  let h = `<div class="chips"><button class="chip${calProj==="all"?" on":""}" data-p="all">Все</button>` +
+    PROJ.map(p => `<button class="chip${calProj===p.id?" on":""}" data-p="${p.id}"><i style="background:${p.color}"></i>${p.name}</button>`).join("") +
+    `<button class="chip${calMine?" on":""}" id="calMine">Мои</button></div>`;
+  const {y, m} = calMonth;
+  h += `<div class="mhead"><button id="mPrev" aria-label="Предыдущий месяц">‹</button><b>${MONTHS[m]} ${y}</b><button id="mNext" aria-label="Следующий месяц">›</button></div>`;
+  h += `<div class="grid">` + WD.map(w => `<div class="wd">${w}</div>`).join("");
+  const first = new Date(y, m, 1), shift = (first.getDay() + 6) % 7;
+  const start = new Date(y, m, 1 - shift), today = todayIso();
+  for(let i = 0; i < 42; i++){
+    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+    if(i >= 35 && d.getMonth() !== m) break;
+    const iso = isoOf(d), dots = (byDay[iso] || []).slice(0, 6);
+    h += `<button class="day${d.getMonth()!==m?" out":""}${iso===today?" today":""}${iso===calSel?" sel":""}" data-d="${iso}"><span>${d.getDate()}</span><span class="dots">${dots.map(c => `<i class="dot" style="background:${c}"></i>`).join("")}</span></button>`;
+  }
+  h += `</div>`;
+
+  const dt = vt.filter(t => t.date === calSel).sort(sortTasks);
+  const di = vi.filter(x => itemIso(x.date) === calSel);
+  h += `<div class="dayh"><span>${dayTitle(calSel)}</span></div>`;
+  if(!dt.length && !di.length) h += `<div class="empty">На этот день ничего нет. Нажмите «+ Дело».</div>`;
+  h += dt.map(t => {
+    const p = projOf(t.project), who = WHO.find(w => w.id === t.who);
+    return `<div class="row${t.done?" done":""}" data-task="${esc(t._doc)}">
+      <div class="main"><div class="meta">${t.time?`<span>${esc(t.time)}</span>`:""}<span class="tag" style="background:${p.color}22;color:${p.color}">${p.name}</span>${t.urgent?`<span class="tag urg">срочно</span>`:""}${who?`<span>${who.name}</span>`:""}</div>
+      <div class="title">${esc(t.title)}</div></div>
+      <button class="check" aria-label="Сделано">${checkSvg}</button></div>`;
+  }).join("");
+  h += di.map(x => `<div class="row${x.shot||x.kind==="post"&&x.ready?" done":""}" data-item="${esc(x._doc)}">
+      <div class="main"><div class="meta"><span class="tag${x.kind==="post"?" post":""}">${x.kind==="post"?"пост":"рилс"}</span>${x.label?`<span>${esc(x.label)}</span>`:""}${x.ready?"<span>текст готов</span>":""}${x.shot?"<span>снято</span>":""}</div>
+      <div class="title">${esc(x.title)}</div></div></div>`).join("");
+  body.innerHTML = h;
+
+  body.querySelectorAll(".chip[data-p]").forEach(b => b.onclick = () => { calProj = b.dataset.p; store.set("calProj", calProj); renderAll(); });
+  $("calMine").onclick = () => { calMine = !calMine; store.set("calMine", calMine); renderAll(); };
+  $("mPrev").onclick = () => { calMonth = m ? {y, m:m-1} : {y:y-1, m:11}; renderAll(); };
+  $("mNext").onclick = () => { calMonth = m < 11 ? {y, m:m+1} : {y:y+1, m:0}; renderAll(); };
+  body.querySelectorAll(".day").forEach(b => b.onclick = () => {
+    calSel = b.dataset.d; const [yy, mm] = calSel.split("-").map(Number);
+    calMonth = {y:yy, m:mm-1}; renderAll();
+  });
+  body.querySelectorAll("[data-task]").forEach(r => {
+    const t = tasks.find(x => x._doc === r.dataset.task); if(!t) return;
+    r.querySelector(".check").onclick = e => { e.stopPropagation(); saveTask(t, { done: !t.done }); };
+    r.onclick = () => openTask(t);
+  });
+  body.querySelectorAll("[data-item]").forEach(r => {
+    const it = items.find(x => x._doc === r.dataset.item); if(it) r.onclick = () => openEditor(it);
+  });
+}
+function saveTask(t, fields){
+  Object.assign(t, fields);
+  FB.updateDoc(FB.doc(db, "tasks", t._doc), { ...fields, updatedAt: FB.serverTimestamp(), updatedBy: user ? user.email : "" })
+    .catch(e => flash("Не сохранилось: " + e.code));
+  renderAll();
+}
+
+/* task form */
+let curTask = null, form = {};
+function segFill(id, list, val, key){
+  const el = $(id);
+  if(list) el.innerHTML = list.map(x => `<button data-v="${x.id}">${x.name}</button>`).join("");
+  el.querySelectorAll("button").forEach(b => {
+    b.classList.toggle("on", b.dataset.v === String(val));
+    b.onclick = () => { form[key] = key === "urgent" ? b.dataset.v === "1" : b.dataset.v; segFill(id, null, b.dataset.v, key); remindHint(); };
+  });
+}
+function remindHint(){
+  const t = $("tTime").value;
+  $("tRemind").textContent = t ? "Напомнит в Google Календаре " + projOf(form.project).remind + "." : "Без времени: будет видно в календаре, без напоминания.";
+}
+function openTask(t){
+  curTask = t || null;
+  const proj = t ? t.project : (calProj !== "all" ? calProj : "mezhdu");
+  form = { project: proj, who: t ? t.who : myWho(), urgent: t ? !!t.urgent : false };
+  $("tTitle").value = t ? t.title : "";
+  $("tDate").value = t ? t.date : calSel;
+  $("tTime").value = t ? (t.time || "") : "";
+  $("tNote").value = t ? (t.note || "") : "";
+  $("tMeta").textContent = t ? "Дело" : "Новое дело";
+  $("tDel").classList.toggle("hidden", !t);
+  $("tDone").classList.toggle("hidden", !t);
+  $("tDone").textContent = t && t.done ? "Вернуть в работу" : "Сделано";
+  $("tMsg").textContent = "";
+  segFill("tProj", PROJ, form.project, "project");
+  segFill("tWho", WHO, form.who, "who");
+  segFill("tUrg", null, form.urgent ? "1" : "0", "urgent");
+  remindHint();
+  show("task");
+  if(!t) setTimeout(() => $("tTitle").focus(), 50);
+}
+$("tTime").oninput = remindHint;
+$("tNoTime").onclick = () => { $("tTime").value = ""; remindHint(); };
+$("tBack").onclick = () => { show("app"); renderAll(); };
+$("addTaskBtn").onclick = () => openTask(null);
+$("tSave").onclick = async () => {
+  const title = $("tTitle").value.trim(), date = $("tDate").value;
+  if(!title){ $("tMsg").textContent = "Напишите, что сделать"; $("tMsg").className = "msg bad"; return; }
+  if(!date){ $("tMsg").textContent = "Выберите дату"; $("tMsg").className = "msg bad"; return; }
+  let tz = "Asia/Ho_Chi_Minh"; try{ tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; }catch(e){}
+  const data = { title, date, time: $("tTime").value || "", project: form.project, who: form.who, urgent: !!form.urgent,
+    note: $("tNote").value.trim(), tz, updatedAt: FB.serverTimestamp(), updatedBy: user.email };
+  if(curTask){ saveTask(curTask, data); }
+  else {
+    const ref = FB.doc(tasksCol);
+    data.done = false; data.createdBy = user.email;
+    tasks.push({ _doc: ref.id, ...data });
+    FB.setDoc(ref, data).catch(e => flash("Не сохранилось: " + e.code));
+  }
+  calSel = date; const [yy, mm] = date.split("-").map(Number); calMonth = {y:yy, m:mm-1};
+  show("app"); renderAll(); flash("Сохранено");
+};
+$("tDone").onclick = () => { if(curTask){ saveTask(curTask, { done: !curTask.done }); show("app"); renderAll(); } };
+$("tDel").onclick = () => {
+  if(!curTask || !confirm("Удалить это дело? Из Google Календаря оно тоже пропадёт.")) return;
+  const id = curTask._doc; tasks = tasks.filter(x => x._doc !== id);
+  FB.deleteDoc(FB.doc(db, "tasks", id)).catch(e => flash("Не удалилось: " + e.code));
+  show("app"); renderAll();
+};
 
 /* paste */
 $("pasteBtn").onclick = () => { $("pasteBox").classList.remove("hidden"); $("planMsg").textContent = ""; $("planText").focus(); };
