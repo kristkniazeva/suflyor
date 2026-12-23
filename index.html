@@ -269,7 +269,7 @@
 <script src="vosk.js"></script>
 <script>
 "use strict";
-const VERSION = "10";
+const VERSION = "11";
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem("sf_"+k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -589,7 +589,7 @@ const norm = s => s.toLowerCase().replace(/ё/g,"е").replace(/[^a-zа-я0-9-]/g
 const tracked = t => { const n = norm(t); return n && !/\d/.test(n) ? n : ""; };   // цифры не отслеживаем
 function maxWordsPerLine(){
   const width = window.innerWidth * S.w / 100;
-  return Math.max(3, Math.min(10, Math.round(width / (S.fs * 2.9))));
+  return Math.max(4, Math.min(10, Math.round(width / (S.fs * 2.6))));
 }
 function build(text){
   const box = $("text"); box.innerHTML = ""; words = []; lines = [];
@@ -640,14 +640,14 @@ function render(p){
   for(let i=0;i<words.length;i++) words[i].el.classList.toggle("read", i<shown);
   const li = shown < words.length ? words[shown].line : lines.length-1;
   if(li !== curLine){ curLine = li; lines.forEach((l,i)=>l.el.classList.toggle("past", i<li)); }
-  const ahead = Math.min(words.length, shown + 2);
+  const ahead = Math.min(words.length, shown + 1);
   const sl = ahead < words.length ? words[ahead].line : lines.length-1;
   if(sl !== scrollLine){ scrollLine = sl; scrollToLine(sl); }
   $("pbar").style.width = (words.length ? Math.round(shown*100/words.length) : 0) + "%";
 }
 function scrollToLine(li){
   if(li<0 || !lines[li]) return;
-  const anchor = window.innerHeight * (window.innerHeight > window.innerWidth ? 0.30 : 0.36);
+  const anchor = window.innerHeight * (window.innerHeight > window.innerWidth ? 0.38 : 0.40);
   const el = lines[li].el, y = el.offsetTop + el.offsetHeight/2;
   $("track").style.transform = `translateY(${Math.round(anchor - y)}px)`;
 }
@@ -715,9 +715,10 @@ function loadModel(){
   return modelLoading;
 }
 function grammar(){
-  const set = new Set(words.map(w=>w.norm));
-  ((current && current.speech || "").toLowerCase().match(/[а-яё-]+/g)||[]).forEach(t=>{ const c=t.replace(/^-+|-+$/g,""); if(c) set.add(c); });
-  const phrases = (current && current.speech || "").split(/\n|(?<=[.!?…])\s+/).map(l => (l.match(/[^\s\[\]]+/g)||[]).map(tracked).filter(Boolean).join(" ")).filter(Boolean);
+  const set = new Set();
+  words.forEach(w => w.norm.split("-").forEach(p => p && set.add(p)));
+  ((current && current.speech || "").toLowerCase().match(/[а-яё]+/g)||[]).forEach(t => set.add(t));
+  const phrases = (current && current.speech || "").replace(/([.!?…])\s+/g, "$1\n").split("\n").map(l => (l.match(/[^\s\[\]]+/g)||[]).map(tracked).filter(Boolean).join(" ")).filter(Boolean);
   return JSON.stringify([...phrases, ...set, "[unk]"]);
 }
 function to16k(d, sr){
@@ -746,11 +747,15 @@ async function startMic(){
   src.connect(node); node.connect(actx.destination);
   listening = true;
 }
+let freeMode = false, lastHypT = 0, recStartT = 0;
 function makeRecognizer(){
   if(rec){ try{ rec.remove(); }catch(e){} }
-  rec = new model.KaldiRecognizer(16000, grammar());
-  rec.on("partialresult", m => { if(running) onHyp((m.result && m.result.partial) || "", false); });
-  rec.on("result", m => { if(running) onHyp((m.result && m.result.text) || "", true); });
+  recStartT = performance.now(); lastHypT = 0;
+  try{ rec = freeMode ? new model.KaldiRecognizer(16000) : new model.KaldiRecognizer(16000, grammar()); }
+  catch(e){ dbgErr = "распознаватель не создан: " + (e.message||e); freeMode = true; rec = new model.KaldiRecognizer(16000); }
+  rec.on("error", m => { dbgErr = "ошибка распознавания: " + (m.error||""); renderDebug(); });
+  rec.on("partialresult", m => { const t = (m.result && m.result.partial) || ""; if(t) lastHypT = performance.now(); if(running) onHyp(t, false); });
+  rec.on("result", m => { const t = (m.result && m.result.text) || ""; if(t) lastHypT = performance.now(); if(running) onHyp(t, true); });
 }
 function stopMic(){
   listening = false;
@@ -759,6 +764,15 @@ function stopMic(){
   node = src = stream = null;
   if(rec){ try{ rec.remove(); }catch(e){} rec = null; }
 }
+let voiceSince = 0;
+setInterval(()=>{
+  if(!listening || !running || S.mode!=="voice" || !rec || freeMode) { voiceSince = 0; return; }
+  const now = performance.now();
+  if(now - lastVoice < 400){ if(!voiceSince) voiceSince = now; } else if(now - lastVoice > 3000) voiceSince = 0;
+  if(voiceSince && now - voiceSince > 7000 && (!lastHypT || lastHypT < voiceSince)){
+    freeMode = true; dbgErr = "словарь не сработал — распознаю без него"; makeRecognizer(); voiceSince = 0; renderDebug();
+  }
+}, 500);
 // опережение до 3 слов, пока человек говорит
 setInterval(()=>{
   if(!listening || !running || S.mode!=="voice") return;
@@ -790,10 +804,11 @@ document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState=
 
 function overlay(t){ const o = $("overlay"); o.textContent = t; o.classList.toggle("hidden", !t); }
 function showHeard(t, fin){ if(fin){ heardFinal = t || heardFinal; heard = ""; } else heard = t; renderDebug(); }
+let dbgErr = "";
 function renderDebug(){
   const d = $("debug"); d.classList.toggle("hidden", !S.debug); if(!S.debug) return;
   const tail = s => s.split(/\s+/).slice(-8).join(" ");
-  d.textContent = `слышу: ${tail(heard)||"—"}\nпоследнее: ${tail(heardFinal)||"—"}\nслово ${Math.min(pos,words.length)}/${words.length} (+${Math.max(0,shown-pos)}) · ${rate.toFixed(1)} сл/с`;
+  d.textContent = `слышу: ${tail(heard)||"—"}\nпоследнее: ${tail(heardFinal)||"—"}\nслово ${Math.min(pos,words.length)}/${words.length} (+${Math.max(0,shown-pos)}) · ${rate.toFixed(1)} сл/с · ${listening?"микрофон вкл":"микрофон выкл"}${freeMode?" · без словаря":""}${dbgErr?"\n"+dbgErr:""}`;
 }
 function applyLook(){
   const r = document.documentElement.style;
@@ -813,6 +828,7 @@ function rebuild(){
 }
 async function openPrompter(){
   show("prompter"); applyLook();
+  freeMode = false; dbgErr = "";
   build(current.speech); curLine = -1; scrollLine = -1; pos = 0; shown = 0; lastConfirmT = 0; uStart = 0; lastHypLen = 0; heard = heardFinal = "";
   setPos(0, {jump:true}); renderDebug(); keepAwake();
   setRunning(false); wake(true);
