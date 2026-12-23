@@ -269,7 +269,7 @@
 <script src="vosk.js"></script>
 <script>
 "use strict";
-const VERSION = "9";
+const VERSION = "10";
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem("sf_"+k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -492,7 +492,9 @@ function renderTexts(body){
 }
 function renderPrompterList(body){
   const ready = items.filter(x => x.ready && x.kind !== "post");
-  if(!ready.length){ body.innerHTML = `<div class="empty">Здесь появятся тексты с отметкой «готово».<br>Откройте вкладку «Тексты» и поставьте галочку у готового текста.</div>`; return; }
+  if(!ready.length){
+    const reels = items.filter(x => x.kind !== "post").length;
+    body.innerHTML = `<div class="empty">${reels ? "Здесь появятся рилсы с отметкой «готово».<br>Откройте вкладку «Тексты» и поставьте галочку у готового рилса." : "Рилсов пока нет: в списке только посты, а посты в суфлёр не попадают.<br>Вставьте план рилсов во вкладке «Тексты»."}</div>`; return; }
   body.innerHTML = progress(ready.filter(x=>x.shot).length, ready.length, "Снято") + ready.map(x => rowHtml(x, x.shot, false)).join("");
 }
 function rowHtml(x, checked, isTexts){
