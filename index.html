@@ -72,7 +72,7 @@
 <body>
 
 <section id="editor">
-  <h1>Суфлёр · тест <span style="font-size:13px;color:#666;font-weight:400">версия 3</span></h1>
+  <h1>Суфлёр · тест <span style="font-size:13px;color:#666;font-weight:400">версия 4</span></h1>
   <textarea id="script" placeholder="Вставьте текст рилса"></textarea>
   <p class="hint">Пустая строка — пауза. Пометки в квадратных скобках, например [пауза] или [тише], видны серым и не читаются. Числа лучше писать словами: «десять», а не «10».</p>
 
@@ -201,18 +201,48 @@ function addLine(box, toks){
 }
 
 /* ---------- position & render ---------- */
-let pos = 0;          // index of next word to read
-let curLine = -1;
-function setPos(p){
+let pos = 0;          // подтверждённая распознаванием позиция (следующее слово)
+let shown = 0;        // то, что видит чтец: подтверждённое + небольшое опережение
+let curLine = -1, scrollLine = -1;
+let rate = 2.6, lastConfirmT = 0;   // слов в секунду, оценка по голосу
+function setPos(p, opts){
+  const prev = pos;
   pos = Math.max(0, Math.min(words.length, p));
-  for(let i=0;i<words.length;i++) words[i].el.classList.toggle("read", i<pos);
-  const li = pos < words.length ? words[pos].line : lines.length-1;
+  const now = performance.now();
+  if(pos > prev && lastConfirmT && !(opts && opts.jump)){
+    const dt = (now - lastConfirmT)/1000;
+    if(dt > 0.15 && dt < 3) rate = 0.7*rate + 0.3*Math.max(1.2, Math.min(6, (pos-prev)/dt));
+  }
+  lastConfirmT = now;
+  // не откатываем видимую позицию назад из-за опережения, кроме прыжков назад
+  if((opts && opts.jump) || pos > shown || shown - pos > 4) render(pos);
+}
+function render(p){
+  shown = Math.max(0, Math.min(words.length, p));
+  for(let i=0;i<words.length;i++) words[i].el.classList.toggle("read", i<shown);
+  const li = shown < words.length ? words[shown].line : lines.length-1;
   if(li !== curLine){
     curLine = li;
     lines.forEach((l,i)=>{ l.el.classList.toggle("cur", i===li); l.el.classList.toggle("past", i<li); });
-    scrollToLine(li);
   }
+  // прокрутка чуть раньше: когда до конца строки осталось 2 слова
+  const ahead = Math.min(words.length, shown + 2);
+  const sl = ahead < words.length ? words[ahead].line : lines.length-1;
+  if(sl !== scrollLine){ scrollLine = sl; scrollToLine(sl); }
 }
+// Опережение: пока человек говорит, текст забегает вперёд не больше чем на 3 слова
+setInterval(()=>{
+  if(!listening || paused || S.mode!=="voice") return;
+  const now = performance.now();
+  const speaking = now - lastVoice < 350;
+  if(speaking){
+    const pred = pos + Math.floor(rate * Math.max(0, now - lastConfirmT - 150)/1000);
+    const target = Math.min(pos + 3, words.length, pred);
+    if(target > shown) render(target);
+  } else if(now - lastVoice > 800 && shown > pos){
+    render(pos);   // замолчал раньше, чем мы ожидали — возвращаемся к сказанному
+  }
+}, 80);
 function scrollToLine(li){
   if(li<0 || !lines[li]) return;
   const H = window.innerHeight, anchor = H*0.30;
@@ -225,7 +255,7 @@ function jumpToLine(li){
   if(!lines[li]) return;
   const f = lines[li].first;
   if(f > lines[li].last) return;
-  setPos(f); uStart = f; lastHypLen = 0;
+  setPos(f, {jump:true}); uStart = f; lastHypLen = 0;
   if(S.mode==="manual") manualAcc = 0;
 }
 
@@ -273,7 +303,7 @@ function onHyp(text, isFinal){
     }
   }
   lastHypLen = H.length;
-  if(cand!==pos && (cand>pos || back)) setPos(cand);
+  if(cand!==pos && (cand>pos || back)) setPos(cand, back ? {jump:true} : null);
   if(isFinal){ uStart = pos; lastHypLen = 0; }
 }
 
@@ -351,20 +381,31 @@ async function startMic(){
   await loadModel();
   makeRecognizer();
   src = ctx.createMediaStreamSource(stream);
-  node = ctx.createScriptProcessor(2048, 1, 1);
+  node = ctx.createScriptProcessor(1024, 1, 1);
   node.onaudioprocess = e => {
     if(!listening || paused || !rec) return;
     const d = e.inputBuffer.getChannelData(0);
     let peak = 0; for(let i=0;i<d.length;i+=8){ const a=Math.abs(d[i]); if(a>peak) peak=a; }
     if(peak>0.04) lastVoice = performance.now();
-    try{ rec.acceptWaveform(e.inputBuffer); }catch(err){ dbg("ошибка: "+err); }
+    try{ rec.acceptWaveformFloat(to16k(d, ctx.sampleRate), 16000); }catch(err){ dbg("ошибка: "+err); }
   };
   src.connect(node); node.connect(ctx.destination);
   listening = true;
 }
+// Модели хватает 16 кГц: втрое меньше работы распознавателю, чем 48 кГц с микрофона
+function to16k(d, sr){
+  if(sr === 16000) return new Float32Array(d);
+  const ratio = sr / 16000, n = Math.floor(d.length / ratio), out = new Float32Array(n);
+  for(let i=0;i<n;i++){
+    const a = Math.floor(i*ratio), b = Math.min(d.length, Math.floor((i+1)*ratio));
+    let sum = 0; for(let k=a;k<b;k++) sum += d[k];
+    out[i] = sum / Math.max(1, b-a);
+  }
+  return out;
+}
 function makeRecognizer(){
   if(rec){ try{ rec.remove(); }catch(e){} }
-  rec = S.free ? new model.KaldiRecognizer(ctx.sampleRate) : new model.KaldiRecognizer(ctx.sampleRate, grammar());
+  rec = S.free ? new model.KaldiRecognizer(16000) : new model.KaldiRecognizer(16000, grammar());
   rec.on("partialresult", m => {
     const t = (m.result && m.result.partial) || "";
     if(t){ partials++; if(!tFirstPartial) tFirstPartial = performance.now(); }
@@ -409,7 +450,7 @@ function renderDebug(){
   const tail = s => s.split(/\s+/).slice(-8).join(" ");
   $("debug").textContent =
     `слышу: ${tail(heard) || "—"}\nпоследнее: ${tail(heardFinal) || "—"}\n`+
-    `слово ${Math.min(pos,words.length)}/${words.length} · ${ctx?ctx.sampleRate:"—"} Гц · модель ${tModel?tModel.toFixed(1)+" с":"—"}`+
+    `слово ${Math.min(pos,words.length)}/${words.length} (+${Math.max(0,shown-pos)}) · ${rate.toFixed(1)} сл/с · ${ctx?ctx.sampleRate:"—"}→16000 Гц · модель ${tModel?tModel.toFixed(1)+" с":"—"}`+
     (S.free?" · без словаря":"")+(dbgExtra?`\n${dbgExtra}`:"");
 }
 setInterval(()=>{
@@ -426,7 +467,7 @@ function applyLook(){
   document.querySelectorAll("#modeSeg button").forEach(b=>b.classList.toggle("on", b.dataset.mode===S.mode));
   $("wpmRow").classList.toggle("hidden", S.mode!=="manual");
   $("showDebug").checked = S.debug;
-  requestAnimationFrame(()=>scrollToLine(curLine));
+  requestAnimationFrame(()=>scrollToLine(scrollLine));
 }
 document.querySelectorAll("#modeSeg button").forEach(b=>b.onclick=()=>{ S.mode=b.dataset.mode; store.set("mode",S.mode); applyLook(); });
 $("wpm").oninput = e=>{ S.wpm=+e.target.value; store.set("wpm",S.wpm); applyLook(); };
@@ -437,7 +478,7 @@ $("freeAsr").onchange = e=>{ S.free=e.target.checked; };
 $("script").oninput = e=> store.set("script", e.target.value);
 $("fsMinus").onclick = ()=>{ S.fs=Math.max(24,S.fs-4); store.set("fs",S.fs); applyLook(); };
 $("fsPlus").onclick = ()=>{ S.fs=Math.min(72,S.fs+4); store.set("fs",S.fs); applyLook(); };
-window.addEventListener("resize", ()=>scrollToLine(curLine));
+window.addEventListener("resize", ()=>scrollToLine(scrollLine));
 
 $("loadBtn").onclick = async ()=>{
   $("loadBtn").disabled = true;
@@ -451,7 +492,7 @@ $("startBtn").onclick = async ()=>{
   const text = $("script").value.trim();
   if(!text){ status("Вставьте текст", "bad"); return; }
   $("startBtn").disabled = true;
-  build(text); curLine = -1; pos = 0; uStart = 0; lastHypLen = 0; heard = heardFinal = dbgExtra = "";
+  build(text); curLine = -1; scrollLine = -1; pos = 0; shown = 0; lastConfirmT = 0; uStart = 0; lastHypLen = 0; heard = heardFinal = dbgExtra = "";
   if(S.mode==="voice"){
     try{ await startMic(); }
     catch(e){
@@ -462,7 +503,7 @@ $("startBtn").onclick = async ()=>{
   $("startBtn").disabled = false;
   $("editor").classList.add("hidden"); $("prompter").classList.remove("hidden");
   $("debug").classList.toggle("hidden", !S.debug);
-  applyLook(); setPos(0); renderDebug(); keepAwake();
+  applyLook(); scrollLine = -1; setPos(0, {jump:true}); renderDebug(); keepAwake();
   await countdown();
   paused = false; $("pauseBtn").textContent = "⏸";
   if(S.mode==="manual") startManual();
@@ -476,7 +517,7 @@ function countdown(){
   });
 }
 $("pauseBtn").onclick = ()=>{ paused = !paused; $("pauseBtn").textContent = paused ? "▶" : "⏸"; if(!paused){ uStart = pos; lastHypLen = 0; lastT = performance.now(); } };
-$("restartBtn").onclick = async ()=>{ setPos(0); uStart = 0; lastHypLen = 0; manualAcc = 0; if(rec && listening) makeRecognizer(); };
+$("restartBtn").onclick = async ()=>{ setPos(0, {jump:true}); uStart = 0; lastHypLen = 0; manualAcc = 0; if(rec && listening) makeRecognizer(); };
 $("closeBtn").onclick = ()=>{
   stopManual(); stopMic(); paused = false;
   try{ wake && wake.release(); }catch(e){} wake = null;

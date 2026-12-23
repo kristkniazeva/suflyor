@@ -1,6 +1,6 @@
 // Кэш приложения для работы без интернета + индикатор загрузки модели.
 // Сама модель хранится библиотекой в памяти браузера (IndexedDB).
-const CACHE = "suflyor-v3";
+const CACHE = "suflyor-v4";
 const FILES = ["./", "index.html", "vosk.js", "manifest.webmanifest", "icon-180.png", "icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
