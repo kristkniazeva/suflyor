@@ -689,7 +689,7 @@ function saveTask(t, fields){
 }
 
 /* мгновенная выгрузка в Google: дёргаем скрипт после изменений */
-const SYNC_URL = "";
+const SYNC_URL = "https://script.google.com/macros/s/AKfycbzd0gpmWaMNnyeTWAvSjG6YPvNF1h_uqmlHwaiR9WVqWAgtYY4kDqZsx-H_dxC5xbE/exec";
 let syncT = null;
 function pingSync(){
   if(!SYNC_URL) return;
