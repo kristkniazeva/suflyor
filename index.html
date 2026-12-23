@@ -6,11 +6,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="Суфлёр">
+<meta name="apple-mobile-web-app-title" content="Между">
 <meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Суфлёр</title>
+<title>Между</title>
 <style>
   :root{
     --bg:#000; --card:#151515; --card2:#1e1e1e; --line:#2a2a2a;
@@ -26,7 +26,8 @@
   .screen{position:fixed;inset:0;overflow:auto;-webkit-overflow-scrolling:touch}
 
   /* ---------- list ---------- */
-  #list{padding:calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 40px)}
+  #appBody{padding:calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 40px)}
+  #appTop{padding:calc(env(safe-area-inset-top) + 18px) 16px 0}
   .top{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:760px;margin:0 auto}
   h1{font-size:34px;margin:0;font-weight:800;letter-spacing:-.01em}
   .pill{background:var(--accent);color:#1a1006;font-weight:700;border-radius:999px;padding:11px 18px;font-size:16px}
@@ -111,34 +112,90 @@
   .scrim{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:9}
   .sbtn{display:block;width:100%;text-align:left;padding:14px 0;border-top:1px solid #2a2a2a;font-size:16px}
   #editText{min-height:45vh}
+
+  #app{padding-bottom:calc(env(safe-area-inset-bottom) + 90px)}
+  #appBody{padding:0 16px 30px;max-width:760px;margin:0 auto}
+  .tabbar{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 10px);max-width:520px;margin:0 auto;display:flex;gap:6px;
+    background:rgba(28,28,28,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid #333;border-radius:22px;padding:6px;z-index:5}
+  .tabbar button{flex:1;padding:12px 0;border-radius:16px;font-size:16px;font-weight:650;color:var(--soft)}
+  .tabbar button.on{background:#2e2216;color:var(--accent2)}
+  .pill.sm{padding:7px 14px;font-size:14px}
+  .link{color:var(--accent2);font-size:15px;margin:0 0 6px;padding:4px 0}
+  .tag.ok{background:#173322;color:#8fe0ab}
+  .who{font-size:13px;color:var(--dim);display:flex;align-items:center;gap:6px;margin-top:3px}
+  .who button{color:var(--dim);text-decoration:underline;font-size:13px}
+  #syncDot{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block}
+  #syncDot.off{background:#777}
+  #pasteBox{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin:14px 0}
+  #pasteBox textarea{min-height:40vh}
+  #login{display:flex;align-items:center;justify-content:center;padding:24px}
+  .lbox{width:100%;max-width:380px}
+  .lbox h1{margin-bottom:6px}
+  .lbox input{width:100%;font:inherit;font-size:17px;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:8px 0}
+  #editor{padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 30px)}
+  #editor textarea{min-height:46vh}
+  .ed-t{font-size:24px;font-weight:750;margin:16px 0 4px}
+  .ed-l{font-size:13px;color:var(--dim);text-transform:uppercase;letter-spacing:.08em;margin:20px 0 8px;display:flex;justify-content:space-between;align-items:center}
+  .ed-c{font-size:16px;line-height:1.5;color:var(--soft);white-space:pre-wrap;background:var(--card);border-radius:14px;padding:14px}
+  input.ed-in, textarea.ed-in{width:100%;font:inherit;font-size:17px;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;line-height:1.45}
 </style>
 </head>
 <body>
 
-<!-- ============ LIST ============ -->
-<section id="list" class="screen">
-  <div class="top">
-    <div><h1>Рилсы</h1><div class="small" id="verTop" style="margin-top:2px"></div></div>
-    <button class="pill" id="pasteBtn">Вставить план</button>
+<!-- ============ LOGIN ============ -->
+<section id="login" class="screen hidden">
+  <div class="lbox">
+    <h1>Между</h1>
+    <div class="small" style="margin-bottom:16px">Вход для Кристины и Ярослава</div>
+    <input id="loginEmail" type="email" autocomplete="username" placeholder="Почта" autocapitalize="off">
+    <input id="loginPass" type="password" autocomplete="current-password" placeholder="Пароль">
+    <div class="btns"><button class="pill" id="loginBtn" style="width:100%">Войти</button></div>
+    <div class="msg" id="loginMsg"></div>
   </div>
-  <div class="wrap" id="listBody"></div>
 </section>
 
-<!-- ============ PASTE ============ -->
-<section id="paste" class="screen hidden">
+<!-- ============ APP (tabs) ============ -->
+<section id="app" class="screen hidden">
+  <div id="appTop">
+    <div class="top">
+      <div><h1 id="tabTitle">Тексты</h1><div class="who"><span id="syncDot"></span><span id="who"></span> · <button id="logoutBtn">выйти</button> · <span id="verTop"></span></div></div>
+      <button class="pill" id="pasteBtn">Вставить план</button>
+    </div>
+  </div>
+  <div class="wrap" style="padding:0 16px">
+    <div id="pasteBox" class="hidden">
+      <textarea id="planText" placeholder="Вставьте сюда весь контент-план текстом"></textarea>
+      <div class="btns"><button class="pill" id="planSave">Разложить по датам</button><button class="pill ghost" id="planCancel">Отмена</button></div>
+      <div class="msg" id="planMsg"></div>
+      <p class="small">В суфлёр попадает только речь. Если текст уже правили в приложении, новый план эту правку не затрёт.</p>
+    </div>
+  </div>
+  <div id="appBody"></div>
+  <nav class="tabbar"><button data-tab="texts" class="on">Тексты</button><button data-tab="prompter">Суфлёр</button></nav>
+</section>
+
+<!-- ============ EDITOR ============ -->
+<section id="editor" class="screen hidden">
   <div class="wrap">
-    <div class="top" style="margin-bottom:14px">
-      <button class="back" id="pasteBack" aria-label="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <div style="font-weight:700;font-size:18px">Вставить план</div>
-      <div style="width:44px"></div>
+    <div class="top">
+      <button class="back" id="edBack" aria-label="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="small" id="edMeta"></div>
+      <div class="small" id="edSaved" style="width:70px;text-align:right"></div>
     </div>
-    <textarea id="planText" placeholder="Вставьте сюда весь контент-план текстом"></textarea>
-    <div class="btns">
-      <button class="pill" id="planSave">Разложить по датам</button>
-      <button class="pill ghost" id="planClear">Очистить поле</button>
+    <div class="ed-t" id="edTitle"></div>
+    <div class="btns"><button class="pill" id="edReady">Отметить «текст готов»</button></div>
+    <div id="edSpeechBox">
+      <div class="ed-l"><span>Речь для суфлёра</span></div>
+      <textarea class="ed-in" id="edSpeech"></textarea>
     </div>
-    <div class="msg" id="planMsg"></div>
-    <p class="small">Новый план заменит старый. Галочки «снято» у тех же роликов сохранятся. В суфлёр попадает только речь — без заголовков, подписей и хештегов.</p>
+    <div id="edFrameBox" class="hidden">
+      <div class="ed-l"><span>Заголовок на экране</span></div>
+      <textarea class="ed-in" id="edHead" style="min-height:90px"></textarea>
+      <div class="ed-l"><span>Что снять</span></div>
+      <textarea class="ed-in" id="edFrame" style="min-height:140px"></textarea>
+    </div>
+    <div class="ed-l"><span>Подпись</span><button class="pill ghost sm" id="edCopy">Скопировать</button></div>
+    <div class="ed-c" id="edCaption"></div>
   </div>
 </section>
 
@@ -156,6 +213,7 @@
     <div class="btns" style="margin-top:30px"><button class="pill" id="lazyDone">Снято</button></div>
   </div>
 </section>
+
 
 <!-- ============ PROMPTER ============ -->
 <section id="prompter" class="hidden">
@@ -205,10 +263,12 @@
   <div class="btns"><button class="pill" id="editSave">Сохранить</button><button class="pill ghost" id="editCancel">Отмена</button></div>
 </div>
 
+
+<script src="fb.js"></script>
 <script src="vosk.js"></script>
 <script>
 "use strict";
-const VERSION = "7";
+const VERSION = "8";
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem("sf_"+k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -218,9 +278,6 @@ const S = {
   mode: store.get("mode","voice"), wpm: store.get("wpm",130), fs: store.get("fs",40), w: store.get("w",92),
   mirror: store.get("mirror",false), countOn: store.get("countOn",true), debug: store.get("debug",false)
 };
-let plan = store.get("plan", []);          // [{id,title,label,date,kind,head,frame,speech,reserve}]
-let done = store.get("done", {});          // id -> true
-
 /* =================== PLAN PARSER =================== */
 const sentence = s => { s = s.trim(); const l = s.toLocaleLowerCase("ru"); return l.charAt(0).toLocaleUpperCase("ru") + l.slice(1); };
 const isUpper = s => s === s.toLocaleUpperCase("ru") && /[А-ЯЁA-Z]/.test(s);
@@ -259,9 +316,10 @@ function parsePlan(text){
       const speech = field(body, "Речь");
       const head = field(body, "Заголовок на экране|Заголовок");
       const frame = field(body, "Кадр(?: \\(один из\\))?");
+      const caption = field(body, "Подпись");
       const kind = /ЛЕНИВ/.test(fmt) ? "lazy" : (/ГОЛОВ/.test(fmt) || speech) ? "head" : "lazy";
       items.push({ id: ((isReserve?"r|":"")+date+"|"+title).toLowerCase(), title, label, date: date ? sentence(date.split(" ")[0]) + " " + date.split(" ").slice(1).join(" ") : "",
-        kind, head: head.replace(/\s*\/\s*/g," "), frame, speech: speech || (kind==="head" ? body : ""), reserve: isReserve });
+        kind, head: head.replace(/\s*\/\s*/g," "), frame, speech: speech || (kind==="head" ? body : ""), caption, reserve: isReserve });
     });
     return heads.length;
   };
@@ -282,90 +340,232 @@ function parsePlan(text){
 }
 const wordsIn = s => (s.match(/[A-Za-zА-Яа-яЁё0-9]+/g)||[]).length;
 
-/* =================== LIST =================== */
+/* =================== FIREBASE =================== */
+const FB_CONFIG = {
+  apiKey: "AIzaSyBqk0Xy3UCRhpcAei0627AtTi5dodsKxA8",
+  authDomain: "mezhdu-app.firebaseapp.com",
+  projectId: "mezhdu-app",
+  storageBucket: "mezhdu-app.firebasestorage.app",
+  messagingSenderId: "993703476676",
+  appId: "1:993703476676:web:61b33b225ef2bb411f3891"
+};
+const fbApp = FB.initializeApp(FB_CONFIG);
+const auth = FB.initializeAuth(fbApp, { persistence: [FB.indexedDBLocalPersistence, FB.browserLocalPersistence] });
+let db;
+try { db = FB.initializeFirestore(fbApp, { localCache: FB.persistentLocalCache({ tabManager: FB.persistentSingleTabManager() }) }); }
+catch(e){ db = FB.initializeFirestore(fbApp, {}); }
+const itemsCol = FB.collection(db, "items");
+const docId = id => id.replace(/\//g, "∕").slice(0, 400) || "x";
+
+let items = [];          // all reels, ordered as in the plan
+let user = null, unsub = null, gotFirst = false;
+const NAMES = { "kristkniazeva@gmail.com": "Кристина", "chernyimarlin001@gmail.com": "Ярослав" };
+
+function startAuth(){ FB.onAuthStateChanged(auth, u => {
+  user = u;
+  if(unsub){ unsub(); unsub = null; }
+  if(!u){ items = []; show("login"); return; }
+  show("app"); setTab(store.get("tab","texts"));
+  $("who").textContent = (NAMES[u.email] || u.email);
+  gotFirst = false; renderAll();
+  unsub = FB.onSnapshot(FB.query(itemsCol, FB.orderBy("order")), { includeMetadataChanges: true }, snap => {
+    gotFirst = true;
+    items = snap.docs.map(d => ({ _doc: d.id, ...d.data() }));
+    $("syncDot").classList.toggle("off", snap.metadata.fromCache && !navigator.onLine);
+    renderAll();
+    if(current){ const fresh = items.find(x => x._doc === current._doc); if(fresh) Object.assign(current, fresh); }
+  }, err => {
+    if(err.code === "permission-denied"){ $("appBody").innerHTML = `<div class="empty">У этого аккаунта нет доступа к приложению.<br><br><button class="pill ghost" id="denyOut">Выйти</button></div>`; $("denyOut").onclick = () => FB.signOut(auth); }
+    else flash("Ошибка связи с базой: " + err.code);
+  });
+}); }
+
+/* login */
+$("loginBtn").onclick = async () => {
+  const email = $("loginEmail").value.trim().toLowerCase(), pass = $("loginPass").value;
+  const m = $("loginMsg");
+  if(!email || !pass){ m.textContent = "Введите почту и пароль"; m.className = "msg bad"; return; }
+  $("loginBtn").disabled = true; m.textContent = "Вхожу…"; m.className = "msg";
+  try{ await FB.signInWithEmailAndPassword(auth, email, pass); $("loginPass").value = ""; m.textContent = ""; }
+  catch(e){
+    const map = { "auth/invalid-credential":"Неверная почта или пароль", "auth/wrong-password":"Неверный пароль", "auth/user-not-found":"Такого аккаунта нет",
+      "auth/too-many-requests":"Слишком много попыток, подождите пару минут", "auth/network-request-failed":"Нет интернета", "auth/invalid-email":"Почта написана с ошибкой" };
+    m.textContent = map[e.code] || ("Не получилось войти: " + e.code); m.className = "msg bad";
+  }
+  $("loginBtn").disabled = false;
+};
+$("loginPass").addEventListener("keydown", e => { if(e.key === "Enter") $("loginBtn").click(); });
+$("logoutBtn").onclick = () => { if(confirm("Выйти из аккаунта на этом телефоне?")) FB.signOut(auth); };
+
+/* writes */
+function save(it, fields){
+  Object.assign(it, fields);
+  FB.updateDoc(FB.doc(db, "items", it._doc), { ...fields, updatedAt: FB.serverTimestamp(), updatedBy: user ? user.email : "" })
+    .catch(e => flash("Не сохранилось: " + e.code));
+  renderAll();
+}
+function setReady(it, v){ save(it, { ready: !!v }); }
+function setShot(it, v){ save(it, { shot: !!v }); }
+
+async function importPlan(text){
+  const parsed = parsePlan(text);
+  if(!parsed.length) return null;
+  const existing = new Map(items.map(x => [x._doc, x]));
+  const keep = new Set();
+  let batch = FB.writeBatch(db), n = 0;
+  const flush = async () => { if(n){ await batch.commit(); batch = FB.writeBatch(db); n = 0; } };
+  for(let i=0;i<parsed.length;i++){
+    const p = parsed[i], id = docId(p.id); keep.add(id);
+    const old = existing.get(id);
+    const data = { title:p.title, label:p.label, date:p.date, kind:p.kind, head:p.head, frame:p.frame, caption:p.caption||"",
+      reserve:p.reserve, order:i, updatedAt: FB.serverTimestamp(), updatedBy: user.email };
+    // если речь уже правили в приложении — не затираем правку
+    if(!old || !old.edited) data.speech = p.speech;
+    if(!old){ data.ready = false; data.shot = false; data.edited = false; }
+    batch.set(FB.doc(db, "items", id), data, { merge: true }); n++;
+    if(n >= 400) await flush();
+  }
+  for(const [id] of existing){ if(!keep.has(id)){ batch.delete(FB.doc(db, "items", id)); n++; if(n >= 400) await flush(); } }
+  await flush();
+  return parsed;
+}
+
+/* =================== SCREENS =================== */
+function show(id){ ["login","app","editor","lazy","prompter"].forEach(s => $(s).classList.toggle("hidden", s !== id)); }
+let tab = "texts";
+function setTab(t){
+  tab = t; store.set("tab", t);
+  document.querySelectorAll(".tabbar button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+  $("tabTitle").textContent = t === "texts" ? "Тексты" : "Суфлёр";
+  $("pasteBtn").classList.toggle("hidden", t !== "texts");
+  renderAll();
+}
+document.querySelectorAll(".tabbar button").forEach(b => b.onclick = () => setTab(b.dataset.tab));
+
 const checkSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="#08140c" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
 let showReserve = false;
-function esc(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
-function renderList(){
-  const body = $("listBody");
-  const mainItems = plan.filter(x=>!x.reserve), res = plan.filter(x=>x.reserve);
-  if(!plan.length){
-    body.innerHTML = `<div class="empty">Плана пока нет.<br>Нажмите «Вставить план» и вставьте контент-план текстом — ролики разложатся по датам.</div>`;
-    return;
-  }
-  const nDone = mainItems.filter(x=>done[x.id]).length;
-  const pct = mainItems.length ? Math.round(nDone*100/mainItems.length) : 0;
-  let h = `<div class="progress">Снято ${nDone} из ${mainItems.length}${nDone===mainItems.length && mainItems.length ? " · всё снято" : ""}</div><div class="bar"><i style="width:${pct}%"></i></div>`;
-  h += mainItems.map(rowHtml).join("");
+function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function renderAll(){
+  if($("app").classList.contains("hidden")) return;
+  const body = $("appBody");
+  if(!gotFirst){ body.innerHTML = `<div class="empty">Загружаю…</div>`; return; }
+  if(tab === "texts") renderTexts(body); else renderPrompterList(body);
+  body.querySelectorAll(".row").forEach(r => {
+    const it = items.find(x => x._doc === r.dataset.id); if(!it) return;
+    r.querySelector(".check").onclick = e => { e.stopPropagation(); tab === "texts" ? setReady(it, !it.ready) : setShot(it, !it.shot); };
+    r.onclick = () => tab === "texts" ? openEditor(it) : openItem(it);
+  });
+  const t = $("resToggle"); if(t) t.onclick = () => { showReserve = !showReserve; renderAll(); };
+  const a = $("allReady"); if(a) a.onclick = () => {
+    const todo = items.filter(x => !x.reserve && !x.ready);
+    if(!todo.length) return;
+    if(!confirm(`Отметить готовыми ${todo.length} текстов?`)) return;
+    const b = FB.writeBatch(db); todo.forEach(x => { x.ready = true; b.update(FB.doc(db,"items",x._doc), {ready:true, updatedAt:FB.serverTimestamp(), updatedBy:user.email}); });
+    b.commit().catch(e => flash("Не сохранилось: " + e.code)); renderAll();
+  };
+}
+function progress(done, all, word){
+  const pct = all ? Math.round(done*100/all) : 0;
+  return `<div class="progress">${word} ${done} из ${all}${done===all && all ? " · всё" : ""}</div><div class="bar"><i style="width:${pct}%"></i></div>`;
+}
+function renderTexts(body){
+  const main = items.filter(x => !x.reserve), res = items.filter(x => x.reserve);
+  if(!items.length){ body.innerHTML = `<div class="empty">Текстов пока нет.<br>Нажмите «Вставить план» и вставьте контент-план текстом — ролики разложатся по датам.</div>`; return; }
+  let h = progress(main.filter(x=>x.ready).length, main.length, "Готово");
+  if(main.some(x => !x.ready)) h += `<button class="link" id="allReady">Отметить все готовыми</button>`;
+  h += main.map(x => rowHtml(x, x.ready, true)).join("");
   if(res.length){
-    h += `<div class="section"><span>Запас · ${res.length}</span><button class="pill ghost" id="resToggle" style="padding:7px 14px;font-size:14px">${showReserve?"Свернуть":"Показать"}</button></div>`;
-    if(showReserve) h += res.map(rowHtml).join("");
+    h += `<div class="section"><span>Запас · ${res.length}</span><button class="pill ghost sm" id="resToggle">${showReserve?"Свернуть":"Показать"}</button></div>`;
+    if(showReserve) h += res.map(x => rowHtml(x, x.ready, true)).join("");
   }
   body.innerHTML = h;
-  body.querySelectorAll(".row").forEach(r => {
-    const id = r.dataset.id;
-    r.querySelector(".check").onclick = e => { e.stopPropagation(); toggleDone(id); };
-    r.onclick = () => openItem(id);
-  });
-  const t = $("resToggle"); if(t) t.onclick = () => { showReserve = !showReserve; renderList(); };
 }
-function rowHtml(x){
-  const secs = x.kind==="head" ? Math.round(wordsIn(x.speech)/2.5/5)*5 : 0;
-  return `<div class="row${done[x.id]?" done":""}" data-id="${esc(x.id)}">
+function renderPrompterList(body){
+  const ready = items.filter(x => x.ready);
+  if(!ready.length){ body.innerHTML = `<div class="empty">Здесь появятся тексты с отметкой «готово».<br>Откройте вкладку «Тексты» и поставьте галочку у готового текста.</div>`; return; }
+  body.innerHTML = progress(ready.filter(x=>x.shot).length, ready.length, "Снято") + ready.map(x => rowHtml(x, x.shot, false)).join("");
+}
+function rowHtml(x, checked, isTexts){
+  const secs = x.kind==="head" ? Math.round(wordsIn(x.speech||"")/2.5/5)*5 : 0;
+  const extra = isTexts && x.shot ? `<span class="tag ok">снято</span>` : (!isTexts && x.edited ? "" : "");
+  return `<div class="row${checked?" done":""}${isTexts?" texts":""}" data-id="${esc(x._doc)}">
     <div class="main">
-      <div class="meta">${x.date?`<span>${esc(x.date)}</span>`:""}<span class="tag${x.kind==="lazy"?" lazy":""}">${x.kind==="lazy"?"ленивый":"голова"}</span>${x.label?`<span>${esc(x.label)}</span>`:""}${secs?`<span>~${secs} с</span>`:""}</div>
+      <div class="meta">${x.date?`<span>${esc(x.date)}</span>`:""}<span class="tag${x.kind==="lazy"?" lazy":""}">${x.kind==="lazy"?"ленивый":"голова"}</span>${x.label?`<span>${esc(x.label)}</span>`:""}${secs?`<span>~${secs} с</span>`:""}${extra}</div>
       <div class="title">${esc(x.title)}</div>
     </div>
-    <button class="check" aria-label="Снято">${checkSvg}</button>
+    <button class="check" aria-label="${isTexts?"Текст готов":"Снято"}">${checkSvg}</button>
   </div>`;
-}
-function toggleDone(id, val){
-  if(val===undefined) val = !done[id];
-  if(val) done[id] = true; else delete done[id];
-  store.set("done", done); renderList();
-}
-function show(id){
-  ["list","paste","lazy","prompter"].forEach(s => $(s).classList.toggle("hidden", s!==id));
 }
 
 /* paste */
-$("pasteBtn").onclick = () => { $("planMsg").textContent = ""; show("paste"); };
-$("pasteBack").onclick = () => show("list");
-$("planClear").onclick = () => { $("planText").value = ""; $("planText").focus(); };
-$("planSave").onclick = () => {
-  const items = parsePlan($("planText").value);
+$("pasteBtn").onclick = () => { $("pasteBox").classList.remove("hidden"); $("planMsg").textContent = ""; $("planText").focus(); };
+$("planCancel").onclick = () => { $("pasteBox").classList.add("hidden"); };
+$("planSave").onclick = async () => {
   const m = $("planMsg");
-  if(!items.length){ m.textContent = "Не нашёл ни одного ролика. Вставьте текст плана целиком."; m.className = "msg bad"; return; }
-  plan = items; store.set("plan", plan);
-  const ids = new Set(plan.map(x=>x.id)); Object.keys(done).forEach(k=>{ if(!ids.has(k)) delete done[k]; }); store.set("done", done);
-  const mi = plan.filter(x=>!x.reserve);
-  const heads = mi.filter(x=>x.kind==="head").length, lazy = mi.length - heads, res = plan.length - mi.length;
-  $("planText").value = "";
-  renderList(); show("list");
-  flash(`Готово: ${heads} голов, ${lazy} ленивых${res?`, запас ${res}`:""}`);
+  if(items.length && !confirm("Новый план заменит текущий. Галочки у тех же роликов сохранятся. Продолжить?")) return;
+  $("planSave").disabled = true; m.textContent = "Раскладываю…"; m.className = "msg";
+  try{
+    const parsed = await importPlan($("planText").value);
+    if(!parsed){ m.textContent = "Не нашёл ни одного ролика. Вставьте текст плана целиком."; m.className = "msg bad"; }
+    else {
+      const mi = parsed.filter(x=>!x.reserve), heads = mi.filter(x=>x.kind==="head").length;
+      $("planText").value = ""; $("pasteBox").classList.add("hidden");
+      flash(`Готово: ${heads} голов, ${mi.length-heads} ленивых${parsed.length-mi.length?`, запас ${parsed.length-mi.length}`:""}`);
+    }
+  }catch(e){ m.textContent = "Не сохранилось: " + (e.code || e.message); m.className = "msg bad"; }
+  $("planSave").disabled = false;
 };
-function flash(t){
-  const d = document.createElement("div");
-  d.textContent = t;
-  d.style.cssText = "position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);background:#1f3b29;color:#c8f5d8;padding:12px 18px;border-radius:14px;font-size:15px;z-index:20;max-width:90%;text-align:center";
-  document.body.appendChild(d); setTimeout(()=>d.remove(), 2600);
-}
 
-/* lazy */
-let current = null;
-function openItem(id){
-  current = plan.find(x=>x.id===id); if(!current) return;
-  if(current.kind==="lazy"){
-    $("lazyMeta").textContent = [current.date, current.label].filter(Boolean).join(" · ");
-    $("lazyHead").textContent = current.head || current.title;
-    $("lazyFrame").textContent = current.frame;
-    $("lazyFrameBox").classList.toggle("hidden", !current.frame);
-    $("lazyDone").textContent = done[current.id] ? "Снято ✓" : "Снято";
+/* editor */
+let current = null, editT = null;
+function openEditor(it){
+  current = it;
+  $("edMeta").textContent = [it.date, it.kind==="lazy"?"ленивый":"голова", it.label].filter(Boolean).join(" · ");
+  $("edTitle").textContent = it.title;
+  $("edSpeechBox").classList.toggle("hidden", it.kind==="lazy");
+  $("edFrameBox").classList.toggle("hidden", it.kind!=="lazy");
+  $("edSpeech").value = it.speech || "";
+  $("edHead").value = it.head || "";
+  $("edFrame").value = it.frame || "";
+  $("edCaption").textContent = it.caption || "—";
+  syncReadyBtn(); $("edSaved").textContent = "";
+  show("editor"); $("editor").scrollTop = 0;
+}
+function syncReadyBtn(){ const b = $("edReady"); b.textContent = current.ready ? "Текст готов ✓" : "Отметить «текст готов»"; b.classList.toggle("ghost", !current.ready); }
+function edAutosave(){
+  clearTimeout(editT); $("edSaved").textContent = "…";
+  editT = setTimeout(() => {
+    const f = current.kind==="lazy" ? { head: $("edHead").value, frame: $("edFrame").value } : { speech: $("edSpeech").value, edited: true };
+    save(current, f); $("edSaved").textContent = "сохранено";
+  }, 700);
+}
+["edSpeech","edHead","edFrame"].forEach(id => $(id).addEventListener("input", edAutosave));
+$("edReady").onclick = () => { setReady(current, !current.ready); syncReadyBtn(); };
+$("edBack").onclick = () => { clearTimeout(editT); if($("edSaved").textContent === "…"){ const f = current.kind==="lazy" ? { head: $("edHead").value, frame: $("edFrame").value } : { speech: $("edSpeech").value, edited: true }; save(current, f); } show("app"); renderAll(); };
+$("edCopy").onclick = async () => { try{ await navigator.clipboard.writeText(current.caption || ""); flash("Подпись скопирована"); }catch(e){ flash("Не получилось скопировать"); } };
+
+/* lazy card */
+function openItem(it){
+  current = it;
+  if(it.kind==="lazy"){
+    $("lazyMeta").textContent = [it.date, it.label].filter(Boolean).join(" · ");
+    $("lazyHead").textContent = it.head || it.title;
+    $("lazyFrame").textContent = it.frame || "";
+    $("lazyFrameBox").classList.toggle("hidden", !it.frame);
+    $("lazyDone").textContent = it.shot ? "Снято ✓" : "Снято";
     show("lazy"); $("lazy").scrollTop = 0;
   } else openPrompter();
 }
-$("lazyBack").onclick = () => show("list");
-$("lazyDone").onclick = () => { toggleDone(current.id, true); show("list"); };
+$("lazyBack").onclick = () => show("app");
+$("lazyDone").onclick = () => { setShot(current, true); show("app"); };
+
+function flash(t){
+  const d = document.createElement("div"); d.textContent = t;
+  d.style.cssText = "position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 90px);transform:translateX(-50%);background:#1f3b29;color:#c8f5d8;padding:12px 18px;border-radius:14px;font-size:15px;z-index:20;max-width:90%;text-align:center";
+  document.body.appendChild(d); setTimeout(()=>d.remove(), 2600);
+}
+window.addEventListener("online", () => $("syncDot").classList.remove("off"));
+window.addEventListener("offline", () => $("syncDot").classList.add("off"));
 
 /* =================== PROMPTER TEXT =================== */
 let words = [], lines = [];
@@ -587,7 +787,7 @@ function applyLook(){
   $("mirror").checked = S.mirror; $("countOn").checked = S.countOn; $("showDebug").checked = S.debug;
   $("text").classList.toggle("mirror", S.mirror);
   $("modeTxt").textContent = S.mode==="voice" ? "За голосом" : `Скорость · ${S.wpm}`;
-  $("ver").textContent = "Версия " + VERSION; $("verTop").textContent = "версия " + VERSION;
+  $("ver").textContent = "Версия " + VERSION; $("verTop").textContent = "версия " + VERSION; $("verTop").textContent = "версия " + VERSION;
 }
 function rebuild(){
   if(!current) return;
@@ -635,7 +835,7 @@ $("playBtn").onclick = async e => {
 };
 $("prevBtn").onclick = e => { e.stopPropagation(); const li = lineOf(shown); jumpToLine(shown > lines[li].first ? li : li-1); wake(); };
 $("nextBtn").onclick = e => { e.stopPropagation(); jumpToLine(lineOf(shown)+1); wake(); };
-$("doneBtn").onclick = e => { e.stopPropagation(); toggleDone(current.id, true); closePrompter(); flash("Снято ✓ " + current.title); };
+$("doneBtn").onclick = e => { e.stopPropagation(); setShot(current, true); closePrompter(); flash("Снято ✓ " + current.title); };
 $("pBack").onclick = e => { e.stopPropagation(); closePrompter(); };
 $("modeBtn").onclick = async e => {
   e.stopPropagation();
@@ -646,7 +846,7 @@ $("modeBtn").onclick = async e => {
 function closePrompter(){
   setRunning(false); stopMic(); overlay("");
   try{ wakeLock && wakeLock.release(); }catch(e){} wakeLock = null;
-  closeSheets(); renderList(); show("list");
+  closeSheets(); show("app"); renderAll();
 }
 /* panel autohide */
 let fadeT = null;
@@ -672,7 +872,7 @@ $("setBtn").onclick = e => { e.stopPropagation(); openS("setSheet"); };
 $("editBtn").onclick = e => { e.stopPropagation(); setRunning(false); $("editText").value = current.speech; openS("editSheet"); };
 $("editCancel").onclick = closeSheets;
 $("editSave").onclick = () => {
-  current.speech = $("editText").value; store.set("plan", plan);
+  save(current, { speech: $("editText").value, edited: true });
   closeSheets(); rebuild(); if(rec && listening) makeRecognizer(); flash("Текст сохранён");
 };
 let rebuildT = null;
@@ -692,7 +892,9 @@ $("resetModel").onclick = async () => {
 };
 window.addEventListener("resize", () => { if(!$("prompter").classList.contains("hidden")) later(); });
 
-applyLook(); renderList(); show("list");
+
+applyLook();
+startAuth();
 if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").catch(()=>{}); }
 </script>
 </body>
