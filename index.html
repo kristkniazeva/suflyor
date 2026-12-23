@@ -121,6 +121,7 @@
   .tabbar button.on{background:#2e2216;color:var(--accent2)}
   .pill.sm{padding:7px 14px;font-size:14px}
   .link{color:var(--accent2);font-size:15px;margin:0 0 6px;padding:4px 0}
+  .tag.post{background:#24183a;color:#c7a8ff}
   .tag.ok{background:#173322;color:#8fe0ab}
   .who{font-size:13px;color:var(--dim);display:flex;align-items:center;gap:6px;margin-top:3px}
   .who button{color:var(--dim);text-decoration:underline;font-size:13px}
@@ -167,7 +168,7 @@
       <textarea id="planText" placeholder="Вставьте сюда весь контент-план текстом"></textarea>
       <div class="btns"><button class="pill" id="planSave">Разложить по датам</button><button class="pill ghost" id="planCancel">Отмена</button></div>
       <div class="msg" id="planMsg"></div>
-      <p class="small">В суфлёр попадает только речь. Если текст уже правили в приложении, новый план эту правку не затрёт.</p>
+      <p class="small">Рилсы и посты можно вставлять отдельно: вставка постов не трогает рилсы, и наоборот. В суфлёр попадает только речь голов. Правки, сделанные в приложении, новая вставка не затирает.</p>
     </div>
   </div>
   <div id="appBody"></div>
@@ -185,7 +186,7 @@
     <div class="ed-t" id="edTitle"></div>
     <div class="btns"><button class="pill" id="edReady">Отметить «текст готов»</button></div>
     <div id="edSpeechBox">
-      <div class="ed-l"><span>Речь для суфлёра</span></div>
+      <div class="ed-l"><span id="edSpeechLabel">Речь для суфлёра</span><button class="pill ghost sm hidden" id="edCopyText">Скопировать</button></div>
       <textarea class="ed-in" id="edSpeech"></textarea>
     </div>
     <div id="edFrameBox" class="hidden">
@@ -194,8 +195,8 @@
       <div class="ed-l"><span>Что снять</span></div>
       <textarea class="ed-in" id="edFrame" style="min-height:140px"></textarea>
     </div>
-    <div class="ed-l"><span>Подпись</span><button class="pill ghost sm" id="edCopy">Скопировать</button></div>
-    <div class="ed-c" id="edCaption"></div>
+    <div id="edCapBox"><div class="ed-l"><span>Подпись</span><button class="pill ghost sm" id="edCopy">Скопировать</button></div>
+    <div class="ed-c" id="edCaption"></div></div>
   </div>
 </section>
 
@@ -268,7 +269,7 @@
 <script src="vosk.js"></script>
 <script>
 "use strict";
-const VERSION = "8";
+const VERSION = "9";
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem("sf_"+k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -284,7 +285,7 @@ const isUpper = s => s === s.toLocaleUpperCase("ru") && /[А-ЯЁA-Z]/.test(s);
 function cleanTitle(raw){
   let t = raw.trim(), label = "";
   t = t.replace(/^(ГОЛОВА|ЛЕНИВЫЙ|ГОВОРЯЩАЯ ГОЛОВА)\s+/i, "");
-  const m = t.match(/^(№\s*\d+|[ЛL]\d+)\s+/i);
+  const m = t.match(/^(№\s*\d+|[ЛLП]\d+)\s+/i);
   if(m){ label = m[1].replace(/\s+/g,""); t = t.slice(m[0].length); }
   t = t.replace(/[«»"]/g,"").trim();
   if(isUpper(t)) t = sentence(t);
@@ -317,9 +318,10 @@ function parsePlan(text){
       const head = field(body, "Заголовок на экране|Заголовок");
       const frame = field(body, "Кадр(?: \\(один из\\))?");
       const caption = field(body, "Подпись");
-      const kind = /ЛЕНИВ/.test(fmt) ? "lazy" : (/ГОЛОВ/.test(fmt) || speech) ? "head" : "lazy";
+      const isPost = /ПОСТ/.test(fmt) || (!speech && !frame && !/ЛЕНИВ|ГОЛОВ/.test(fmt));
+      const kind = isPost ? "post" : /ЛЕНИВ/.test(fmt) ? "lazy" : (/ГОЛОВ/.test(fmt) || speech) ? "head" : "lazy";
       items.push({ id: ((isReserve?"r|":"")+date+"|"+title).toLowerCase(), title, label, date: date ? sentence(date.split(" ")[0]) + " " + date.split(" ").slice(1).join(" ") : "",
-        kind, head: head.replace(/\s*\/\s*/g," "), frame, speech: speech || (kind==="head" ? body : ""), caption, reserve: isReserve });
+        kind, head: head.replace(/\s*\/\s*/g," "), frame, speech: kind==="post" ? body.replace(/\n{3,}/g,"\n\n").trim() : (speech || (kind==="head" ? body : "")), caption, reserve: isReserve });
     });
     return heads.length;
   };
@@ -407,6 +409,12 @@ function save(it, fields){
 function setReady(it, v){ save(it, { ready: !!v }); }
 function setShot(it, v){ save(it, { shot: !!v }); }
 
+function dateKey(d){
+  const m = String(d||"").match(/(\d{1,2})\.(\d{1,2})/);
+  if(!m) return 99999;
+  const day = +m[1], mon = +m[2];
+  return (mon < 7 ? mon + 12 : mon) * 100 + day;     // декабрь раньше января
+}
 async function importPlan(text){
   const parsed = parsePlan(text);
   if(!parsed.length) return null;
@@ -414,18 +422,20 @@ async function importPlan(text){
   const keep = new Set();
   let batch = FB.writeBatch(db), n = 0;
   const flush = async () => { if(n){ await batch.commit(); batch = FB.writeBatch(db); n = 0; } };
+  const cat = k => k === "post" ? "post" : "reel";
+  const cats = new Set(parsed.map(p => cat(p.kind)));
   for(let i=0;i<parsed.length;i++){
     const p = parsed[i], id = docId(p.id); keep.add(id);
     const old = existing.get(id);
     const data = { title:p.title, label:p.label, date:p.date, kind:p.kind, head:p.head, frame:p.frame, caption:p.caption||"",
-      reserve:p.reserve, order:i, updatedAt: FB.serverTimestamp(), updatedBy: user.email };
+      reserve:p.reserve, order:dateKey(p.date)*1000 + i, updatedAt: FB.serverTimestamp(), updatedBy: user.email };
     // если речь уже правили в приложении — не затираем правку
     if(!old || !old.edited) data.speech = p.speech;
     if(!old){ data.ready = false; data.shot = false; data.edited = false; }
     batch.set(FB.doc(db, "items", id), data, { merge: true }); n++;
     if(n >= 400) await flush();
   }
-  for(const [id] of existing){ if(!keep.has(id)){ batch.delete(FB.doc(db, "items", id)); n++; if(n >= 400) await flush(); } }
+  for(const [id, old] of existing){ if(!keep.has(id) && cats.has(cat(old.kind))){ batch.delete(FB.doc(db, "items", id)); n++; if(n >= 400) await flush(); } }
   await flush();
   return parsed;
 }
@@ -481,7 +491,7 @@ function renderTexts(body){
   body.innerHTML = h;
 }
 function renderPrompterList(body){
-  const ready = items.filter(x => x.ready);
+  const ready = items.filter(x => x.ready && x.kind !== "post");
   if(!ready.length){ body.innerHTML = `<div class="empty">Здесь появятся тексты с отметкой «готово».<br>Откройте вкладку «Тексты» и поставьте галочку у готового текста.</div>`; return; }
   body.innerHTML = progress(ready.filter(x=>x.shot).length, ready.length, "Снято") + ready.map(x => rowHtml(x, x.shot, false)).join("");
 }
@@ -490,7 +500,7 @@ function rowHtml(x, checked, isTexts){
   const extra = isTexts && x.shot ? `<span class="tag ok">снято</span>` : (!isTexts && x.edited ? "" : "");
   return `<div class="row${checked?" done":""}${isTexts?" texts":""}" data-id="${esc(x._doc)}">
     <div class="main">
-      <div class="meta">${x.date?`<span>${esc(x.date)}</span>`:""}<span class="tag${x.kind==="lazy"?" lazy":""}">${x.kind==="lazy"?"ленивый":"голова"}</span>${x.label?`<span>${esc(x.label)}</span>`:""}${secs?`<span>~${secs} с</span>`:""}${extra}</div>
+      <div class="meta">${x.date?`<span>${esc(x.date)}</span>`:""}<span class="tag${x.kind==="lazy"?" lazy":x.kind==="post"?" post":""}">${x.kind==="lazy"?"ленивый":x.kind==="post"?"пост":"голова"}</span>${x.label?`<span>${esc(x.label)}</span>`:""}${secs?`<span>~${secs} с</span>`:""}${extra}</div>
       <div class="title">${esc(x.title)}</div>
     </div>
     <button class="check" aria-label="${isTexts?"Текст готов":"Снято"}">${checkSvg}</button>
@@ -502,7 +512,7 @@ $("pasteBtn").onclick = () => { $("pasteBox").classList.remove("hidden"); $("pla
 $("planCancel").onclick = () => { $("pasteBox").classList.add("hidden"); };
 $("planSave").onclick = async () => {
   const m = $("planMsg");
-  if(items.length && !confirm("Новый план заменит текущий. Галочки у тех же роликов сохранятся. Продолжить?")) return;
+  if(items.length && !confirm("Тексты того же типа (рилсы или посты) обновятся по новому плану, галочки сохранятся. Продолжить?")) return;
   $("planSave").disabled = true; m.textContent = "Раскладываю…"; m.className = "msg";
   try{
     const parsed = await importPlan($("planText").value);
@@ -520,7 +530,10 @@ $("planSave").onclick = async () => {
 let current = null, editT = null;
 function openEditor(it){
   current = it;
-  $("edMeta").textContent = [it.date, it.kind==="lazy"?"ленивый":"голова", it.label].filter(Boolean).join(" · ");
+  $("edMeta").textContent = [it.date, it.kind==="lazy"?"ленивый":it.kind==="post"?"пост":"голова", it.label].filter(Boolean).join(" · ");
+  $("edSpeechLabel").textContent = it.kind==="post" ? "Текст поста" : "Речь для суфлёра";
+  $("edCopyText").classList.toggle("hidden", it.kind!=="post");
+  $("edCapBox").classList.toggle("hidden", it.kind==="post");
   $("edTitle").textContent = it.title;
   $("edSpeechBox").classList.toggle("hidden", it.kind==="lazy");
   $("edFrameBox").classList.toggle("hidden", it.kind!=="lazy");
@@ -542,6 +555,7 @@ function edAutosave(){
 ["edSpeech","edHead","edFrame"].forEach(id => $(id).addEventListener("input", edAutosave));
 $("edReady").onclick = () => { setReady(current, !current.ready); syncReadyBtn(); };
 $("edBack").onclick = () => { clearTimeout(editT); if($("edSaved").textContent === "…"){ const f = current.kind==="lazy" ? { head: $("edHead").value, frame: $("edFrame").value } : { speech: $("edSpeech").value, edited: true }; save(current, f); } show("app"); renderAll(); };
+$("edCopyText").onclick = async () => { try{ await navigator.clipboard.writeText($("edSpeech").value); flash("Текст скопирован"); }catch(e){ flash("Не получилось скопировать"); } };
 $("edCopy").onclick = async () => { try{ await navigator.clipboard.writeText(current.caption || ""); flash("Подпись скопирована"); }catch(e){ flash("Не получилось скопировать"); } };
 
 /* lazy card */
