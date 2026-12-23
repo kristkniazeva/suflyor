@@ -118,7 +118,7 @@
 <!-- ============ LIST ============ -->
 <section id="list" class="screen">
   <div class="top">
-    <h1>Рилсы</h1>
+    <div><h1>Рилсы</h1><div class="small" id="verTop" style="margin-top:2px"></div></div>
     <button class="pill" id="pasteBtn">Вставить план</button>
   </div>
   <div class="wrap" id="listBody"></div>
@@ -208,7 +208,7 @@
 <script src="vosk.js"></script>
 <script>
 "use strict";
-const VERSION = "6";
+const VERSION = "7";
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem("sf_"+k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -587,7 +587,7 @@ function applyLook(){
   $("mirror").checked = S.mirror; $("countOn").checked = S.countOn; $("showDebug").checked = S.debug;
   $("text").classList.toggle("mirror", S.mirror);
   $("modeTxt").textContent = S.mode==="voice" ? "За голосом" : `Скорость · ${S.wpm}`;
-  $("ver").textContent = "Версия " + VERSION;
+  $("ver").textContent = "Версия " + VERSION; $("verTop").textContent = "версия " + VERSION;
 }
 function rebuild(){
   if(!current) return;
