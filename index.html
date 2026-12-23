@@ -208,7 +208,7 @@
 <script src="vosk.js"></script>
 <script>
 "use strict";
-const VERSION = "5";
+const VERSION = "6";
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem("sf_"+k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -453,6 +453,7 @@ function same(a,b){
 }
 function seqAt(s, tail){ for(let i=0;i<tail.length;i++){ if(!words[s+i] || !same(words[s+i].norm, tail[i])) return false; } return true; }
 function onHyp(text, isFinal){
+  if(S.mode!=="voice") return;          // в режиме «Скорость» голос текст не двигает
   const H = text.split(/\s+/).map(norm).filter(w => w && w!=="unk");
   showHeard(text, isFinal);
   if(!H.length){ if(isFinal){ uStart = pos; lastHypLen = 0; } return; }
@@ -500,7 +501,7 @@ function loadModel(){
 function grammar(){
   const set = new Set(words.map(w=>w.norm));
   ((current && current.speech || "").toLowerCase().match(/[а-яё-]+/g)||[]).forEach(t=>{ const c=t.replace(/^-+|-+$/g,""); if(c) set.add(c); });
-  const phrases = lines.map(l => words.slice(l.first, l.last+1).map(w=>w.norm).join(" ")).filter(Boolean);
+  const phrases = (current && current.speech || "").split(/\n|(?<=[.!?…])\s+/).map(l => (l.match(/[^\s\[\]]+/g)||[]).map(tracked).filter(Boolean).join(" ")).filter(Boolean);
   return JSON.stringify([...phrases, ...set, "[unk]"]);
 }
 function to16k(d, sr){
@@ -593,7 +594,6 @@ function rebuild(){
   const keep = pos;
   build(current.speech); curLine = -1; scrollLine = -1;
   setPos(Math.min(keep, words.length), {jump:true}); uStart = pos; lastHypLen = 0;
-  if(rec && listening) makeRecognizer();
 }
 async function openPrompter(){
   show("prompter"); applyLook();
@@ -641,7 +641,7 @@ $("modeBtn").onclick = async e => {
   e.stopPropagation();
   S.mode = S.mode==="voice" ? "manual" : "voice"; store.set("mode", S.mode); applyLook();
   if(S.mode==="voice") await ensureVoice();
-  uStart = pos; lastHypLen = 0; manualAcc = 0; wake();
+  render(pos); uStart = pos; lastHypLen = 0; manualAcc = 0; lastT = performance.now(); lastConfirmT = performance.now(); wake();
 };
 function closePrompter(){
   setRunning(false); stopMic(); overlay("");
@@ -673,7 +673,7 @@ $("editBtn").onclick = e => { e.stopPropagation(); setRunning(false); $("editTex
 $("editCancel").onclick = closeSheets;
 $("editSave").onclick = () => {
   current.speech = $("editText").value; store.set("plan", plan);
-  closeSheets(); rebuild(); flash("Текст сохранён");
+  closeSheets(); rebuild(); if(rec && listening) makeRecognizer(); flash("Текст сохранён");
 };
 let rebuildT = null;
 const later = () => { clearTimeout(rebuildT); rebuildT = setTimeout(rebuild, 250); };
