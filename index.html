@@ -278,7 +278,8 @@ function onHyp(text, isFinal){
 }
 
 /* ---------- speech (Vosk) ---------- */
-const MODEL_URL = "model.tar.gz";
+// Полный адрес: распознаватель работает в отдельном потоке и иначе ищет модель в корне сайта, без /suflyor/.
+const MODEL_URL = new URL("model.tar.gz", location.href).href;
 let model = null, rec = null, ctx = null, stream = null, src = null, node = null;
 let listening = false, paused = false, lastVoice = 0, heard = "", heardFinal = "";
 let tModel = 0, tFirstPartial = 0, partials = 0;
