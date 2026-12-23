@@ -105,6 +105,7 @@
     <button class="primary" id="startBtn">Начать</button>
     <button id="loadBtn">Загрузить модель</button>
   </div>
+  <div class="row"><button id="resetBtn">Сбросить модель</button></div>
   <div class="status" id="status"></div>
   <p class="hint">Первая загрузка — около 45 МБ, лучше по Wi‑Fi. Потом модель хранится в телефоне и работает без интернета.</p>
 </section>
@@ -282,18 +283,54 @@ let model = null, rec = null, ctx = null, stream = null, src = null, node = null
 let listening = false, paused = false, lastVoice = 0, heard = "", heardFinal = "";
 let tModel = 0, tFirstPartial = 0, partials = 0;
 
+let modelInfo = "";
+navigator.serviceWorker && navigator.serviceWorker.addEventListener("message", e => {
+  const d = e.data || {};
+  if(d.type==="model-progress"){
+    const mb = x => (x/1048576).toFixed(1);
+    modelInfo = d.total ? `скачано ${mb(d.loaded)} из ${mb(d.total)} МБ` : `скачано ${mb(d.loaded)} МБ`;
+    if(d.done) modelInfo = "скачано, распаковываю и сохраняю в телефон…";
+  }
+});
+async function checkModelFile(){
+  try{
+    const r = await fetch(MODEL_URL, {method:"HEAD", cache:"no-store"});
+    if(!r.ok) return `файл модели не найден на сайте (код ${r.status})`;
+    const len = +r.headers.get("content-length");
+    if(len && len < 1000000) return `файл модели слишком маленький (${len} байт)`;
+    return "";
+  }catch(e){ return navigator.onLine ? "" : "нет интернета, а модель ещё не скачана"; }
+}
 async function loadModel(){
   if(model) return model;
   if(typeof Vosk==="undefined") throw new Error("библиотека распознавания не загрузилась");
   const t0 = performance.now();
-  status("Загружаю модель…", "");
-  const tick = setInterval(()=>status(`Загружаю модель… ${Math.round((performance.now()-t0)/1000)} с`,""), 1000);
+  modelInfo = "";
+  status("Проверяю файл модели…", "");
+  const problem = await checkModelFile();
+  if(problem) throw new Error(problem);
+  const tick = setInterval(()=>{
+    const sec = Math.round((performance.now()-t0)/1000);
+    status(`Загружаю модель… ${sec} с${modelInfo ? " · "+modelInfo : ""}`, "");
+  }, 500);
   try{
-    model = await Vosk.createModel(MODEL_URL);
+    model = await new Promise((resolve, reject) => {
+      const m = new Vosk.Model(MODEL_URL);
+      m.on("load", msg => msg.result ? resolve(m) : reject(new Error("модель не открылась")));
+      m.on("error", msg => reject(new Error(msg.error || "ошибка при загрузке модели")));
+      try{ m.worker.addEventListener("error", ev => reject(new Error("сбой распознавателя: "+(ev.message||"нехватка памяти?")))); }catch(e){}
+      setTimeout(() => reject(new Error("не уложилась в 5 минут")), 300000);
+    });
   } finally { clearInterval(tick); }
   tModel = (performance.now()-t0)/1000;
   status(`Модель готова за ${tModel.toFixed(1)} с`, "ok");
   return model;
+}
+async function resetModel(){
+  try{ model && model.terminate(); }catch(e){}
+  model = null;
+  await new Promise(res => { try{ const r = indexedDB.deleteDatabase("/vosk"); r.onsuccess = r.onerror = r.onblocked = () => res(); }catch(e){ res(); } });
+  status("Модель удалена из телефона. Нажмите «Загрузить модель».", "");
 }
 
 function grammar(){
@@ -403,9 +440,11 @@ window.addEventListener("resize", ()=>scrollToLine(curLine));
 
 $("loadBtn").onclick = async ()=>{
   $("loadBtn").disabled = true;
-  try{ await loadModel(); }catch(e){ status("Не загрузилась модель: "+(e.message||e), "bad"); }
+  try{ await loadModel(); }catch(e){ model = null; status("Не загрузилась модель: "+(e.message||e)+". Пришлите скриншот.", "bad"); }
   $("loadBtn").disabled = false;
 };
+
+$("resetBtn").onclick = async ()=>{ $("resetBtn").disabled = true; await resetModel(); $("resetBtn").disabled = false; };
 
 $("startBtn").onclick = async ()=>{
   const text = $("script").value.trim();
