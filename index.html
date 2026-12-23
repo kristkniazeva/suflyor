@@ -164,6 +164,19 @@
   #task{padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 30px)}
   #task input[type=date],#task input[type=time]{-webkit-appearance:none;appearance:none;min-height:50px}
   .tt-row{display:flex;gap:10px}.tt-row>*{flex:1}
+
+  /* ---------- rich post editor ---------- */
+  .rt-bar{display:flex;gap:6px;flex-wrap:wrap;position:sticky;top:0;background:var(--bg);padding:6px 0;z-index:2}
+  .rt-bar button{min-width:42px;height:40px;border-radius:10px;background:var(--card2);font-size:16px;font-weight:700;padding:0 10px}
+  .rich{min-height:46vh;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;font-size:17px;line-height:1.5;outline:none;white-space:pre-wrap;word-wrap:break-word;-webkit-user-select:text;user-select:text}
+  .rich blockquote{margin:8px 0;padding:2px 0 2px 12px;border-left:3px solid var(--accent);color:var(--soft)}
+  .rich .tg-spoiler,.rich tg-spoiler{background:#3a3a3a;border-radius:4px}
+  .rich a{color:#6ab3f3}
+  .pubrow{display:flex;gap:8px;flex-wrap:wrap}.pubrow>*{flex:1;min-width:120px}
+  .pstat{border-radius:14px;padding:12px 14px;margin:14px 0;font-size:15px;line-height:1.45;background:var(--card)}
+  .pstat.ok{background:#173322;color:#bfeccd}.pstat.bad{background:#3a1414;color:#ffc4bf}.pstat.wait{background:#2e2216;color:var(--accent2)}
+  .pstat a{color:#6ab3f3}
+  .tag.st-ok{background:#173322;color:#8fe0ab}.tag.st-bad{background:#3a1414;color:#ff9b93}.tag.st-wait{background:#2e2216;color:var(--accent2)}
 </style>
 </head>
 <body>
@@ -210,6 +223,23 @@
     </div>
     <div class="ed-t" id="edTitle"></div>
     <div class="btns"><button class="pill" id="edReady">Отметить «текст готов»</button></div>
+    <div id="edPostBox" class="hidden">
+      <div class="pstat hidden" id="edStatus"></div>
+      <div class="pubrow">
+        <div><div class="ed-l"><span>Метка</span></div><input class="ed-in" id="edTg" placeholder="tg_m3" autocapitalize="off"></div>
+        <div><div class="ed-l"><span>Дата выхода</span></div><input class="ed-in" type="date" id="edPubDate"></div>
+        <div><div class="ed-l"><span>Время, МСК</span></div><input class="ed-in" type="time" id="edPubTime"></div>
+      </div>
+      <div class="small" id="edPubHint" style="margin-top:6px"></div>
+      <div class="ed-l"><span>Текст поста</span><button class="pill ghost sm" id="edCopyRich">Скопировать</button></div>
+      <div class="rt-bar" id="rtBar">
+        <button data-c="bold"><b>Ж</b></button><button data-c="italic"><i>К</i></button><button data-c="underline"><u>П</u></button>
+        <button data-c="strikeThrough"><s>З</s></button><button data-c="quote">❝</button><button data-c="spoiler">▒</button>
+        <button data-c="link">🔗</button><button data-c="clear">✕</button>
+      </div>
+      <div class="rich" id="edRich" contenteditable="true"></div>
+      <div class="small" style="margin-top:6px">Выделите слова и нажмите кнопку. ❝ — цитата, ▒ — скрытый текст, ✕ — убрать оформление. В канал пост выйдет ровно так.</div>
+    </div>
     <div id="edSpeechBox">
       <div class="ed-l"><span id="edSpeechLabel">Речь для суфлёра</span><button class="pill ghost sm hidden" id="edCopyText">Скопировать</button></div>
       <textarea class="ed-in" id="edSpeech"></textarea>
@@ -323,7 +353,7 @@
 <script src="vosk.js"></script>
 <script>
 "use strict";
-const VERSION = "13";
+const VERSION = "14";
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem("sf_"+k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -339,7 +369,7 @@ const isUpper = s => s === s.toLocaleUpperCase("ru") && /[А-ЯЁA-Z]/.test(s);
 function cleanTitle(raw){
   let t = raw.trim(), label = "";
   t = t.replace(/^(ГОЛОВА|ЛЕНИВЫЙ|ГОВОРЯЩАЯ ГОЛОВА)\s+/i, "");
-  const m = t.match(/^(№\s*\d+|[ЛLП]\d+)\s+/i);
+  const m = t.match(/^(№\s*\d+|[ЛLП]\d+)(\s+|$)/i);
   if(m){ label = m[1].replace(/\s+/g,""); t = t.slice(m[0].length); }
   t = t.replace(/[«»"]/g,"").trim();
   if(isUpper(t)) t = sentence(t);
@@ -365,17 +395,25 @@ function parsePlan(text){
     heads.forEach((x, i) => {
       const body = part.slice(x.end, i+1<heads.length ? heads[i+1].start : part.length).trim();
       const f = x.h.split("·").map(s=>s.trim());
-      const {title, label} = cleanTitle(f[0]||"");
+      let {title, label} = cleanTitle(f[0]||"");
+      const tg = (f.find(v => /^[A-Za-z]{2}_[A-Za-z]*\d+$/.test(v)) || "").toLowerCase();
+      const tm = (f[1]||"").match(/(\d{1,2}:\d{2})/);
+      const wm = f.map(v => v.match(/«([^»]+)»/)).find(Boolean);
+      if(!title || title === label || title === f[0]){
+        const cm = label && text.match(new RegExp(label + "\\s+«([^»]+)»"));
+        if(cm) title = cm[1];
+      }
       const date = (f[1]||"").replace(/,.*$/,"").trim();
       const fmt = (f[2]||"").toUpperCase();
       const speech = field(body, "Речь");
       const head = field(body, "Заголовок на экране|Заголовок");
       const frame = field(body, "Кадр(?: \\(один из\\))?");
       const caption = field(body, "Подпись");
-      const isPost = /ПОСТ/.test(fmt) || (!speech && !frame && !/ЛЕНИВ|ГОЛОВ/.test(fmt));
+      const isPost = /ПОСТ/.test(fmt) || /^tg_/.test(tg) || (!speech && !frame && !/ЛЕНИВ|ГОЛОВ/.test(fmt));
       const kind = isPost ? "post" : /ЛЕНИВ/.test(fmt) ? "lazy" : (/ГОЛОВ/.test(fmt) || speech) ? "head" : "lazy";
       items.push({ id: ((isReserve?"r|":"")+date+"|"+title).toLowerCase(), title, label, date: date ? sentence(date.split(" ")[0]) + " " + date.split(" ").slice(1).join(" ") : "",
-        kind, head: head.replace(/\s*\/\s*/g," "), frame, speech: kind==="post" ? body.replace(/\n{3,}/g,"\n\n").trim() : (speech || (kind==="head" ? body : "")), caption, reserve: isReserve });
+        kind, tg, pubTime: tm ? tm[1].padStart(5,"0") : "", word: wm ? wm[1].toLowerCase() : "",
+        head: head.replace(/\s*\/\s*/g," "), frame, speech: kind==="post" ? body.replace(/\n{3,}/g,"\n\n").trim() : (speech || (kind==="head" ? body : "")), caption, reserve: isReserve });
     });
     return heads.length;
   };
@@ -414,7 +452,7 @@ const itemsCol = FB.collection(db, "items");
 const docId = id => id.replace(/\//g, "∕").slice(0, 400) || "x";
 
 let items = [];          // all reels, ordered as in the plan
-let tasks = [], unsubT = null;
+let tasks = [], unsubT = null, pubst = {}, unsubS = null;
 const tasksCol = FB.collection(db, "tasks");
 let user = null, unsub = null, gotFirst = false;
 const NAMES = { "kristkniazeva@gmail.com": "Кристина", "chernyimarlin001@gmail.com": "Ярослав" };
@@ -437,6 +475,11 @@ function startAuth(){ FB.onAuthStateChanged(auth, u => {
     if(err.code === "permission-denied"){ $("appBody").innerHTML = `<div class="empty">У этого аккаунта нет доступа к приложению.<br><br><button class="pill ghost" id="denyOut">Выйти</button></div>`; $("denyOut").onclick = () => FB.signOut(auth); }
     else flash("Ошибка связи с базой: " + err.code);
   });
+  if(unsubS){ unsubS(); unsubS = null; }
+  unsubS = FB.onSnapshot(FB.collection(db, "pubstatus"), snap => {
+    pubst = {}; snap.docs.forEach(d => pubst[d.id] = d.data());
+    renderAll(); if(current && !$("editor").classList.contains("hidden")) showPubStatus();
+  }, () => {});
   unsubT = FB.onSnapshot(tasksCol, snap => {
     tasks = snap.docs.map(d => ({ _doc: d.id, ...d.data() }));
     renderAll();
@@ -490,8 +533,11 @@ async function importPlan(text){
     const old = existing.get(id);
     const data = { title:p.title, label:p.label, date:p.date, kind:p.kind, head:p.head, frame:p.frame, caption:p.caption||"",
       reserve:p.reserve, order:dateKey(p.date)*1000 + i, updatedAt: FB.serverTimestamp(), updatedBy: user.email };
+    if(p.tg) data.tg = p.tg;
+    if(p.word) data.word = p.word;
+    if(p.kind === "post" && (!old || !old.pubDate)){ data.pubDate = itemIso(p.date); data.pubTime = p.pubTime || "20:30"; data.pubTz = "Europe/Moscow"; }
     // если речь уже правили в приложении — не затираем правку
-    if(!old || !old.edited) data.speech = p.speech;
+    if(!old || !old.edited){ data.speech = p.speech; if(p.kind === "post") data.html = plainToHtml(p.speech); }
     if(!old){ data.ready = false; data.shot = false; data.edited = false; }
     batch.set(FB.doc(db, "items", id), data, { merge: true }); n++;
     if(n >= 400) await flush();
@@ -564,7 +610,8 @@ function renderPrompterList(body){
 }
 function rowHtml(x, checked, isTexts){
   const secs = x.kind==="head" ? Math.round(wordsIn(x.speech||"")/2.5/5)*5 : 0;
-  const extra = isTexts && x.shot ? `<span class="tag ok">снято</span>` : (!isTexts && x.edited ? "" : "");
+  let extra = isTexts && x.shot ? `<span class="tag ok">снято</span>` : "";
+  if(x.kind === "post"){ const st = stInfo(x); if(st) extra += `<span class="tag st-${st.cls}">${esc(st.short)}</span>`; }
   return `<div class="row${checked?" done":""}${isTexts?" texts":""}" data-id="${esc(x._doc)}">
     <div class="main">
       <div class="meta">${x.date?`<span>${esc(x.date)}</span>`:""}<span class="tag${x.kind==="lazy"?" lazy":x.kind==="post"?" post":""}">${x.kind==="lazy"?"ленивый":x.kind==="post"?"пост":"голова"}</span>${x.label?`<span>${esc(x.label)}</span>`:""}${secs?`<span>~${secs} с</span>`:""}${extra}</div>
@@ -783,12 +830,19 @@ $("planSave").onclick = async () => {
 let current = null, editT = null;
 function openEditor(it){
   current = it;
-  $("edMeta").textContent = [it.date, it.kind==="lazy"?"ленивый":it.kind==="post"?"пост":"голова", it.label].filter(Boolean).join(" · ");
+  $("edMeta").textContent = [it.date, it.kind==="lazy"?"ленивый":it.kind==="post"?"пост":"голова", it.label, it.edited && NAMES[it.updatedBy] ? "правил(а): " + NAMES[it.updatedBy] : ""].filter(Boolean).join(" · ");
   $("edSpeechLabel").textContent = it.kind==="post" ? "Текст поста" : "Речь для суфлёра";
   $("edCopyText").classList.toggle("hidden", it.kind!=="post");
   $("edCapBox").classList.toggle("hidden", it.kind==="post");
   $("edTitle").textContent = it.title;
-  $("edSpeechBox").classList.toggle("hidden", it.kind==="lazy");
+  const isPost = it.kind === "post";
+  $("edPostBox").classList.toggle("hidden", !isPost);
+  $("edSpeechBox").classList.toggle("hidden", it.kind==="lazy" || isPost);
+  if(isPost){
+    $("edRich").innerHTML = tgToEditor(it.html || plainToHtml(it.speech || ""));
+    $("edTg").value = it.tg || ""; $("edPubDate").value = it.pubDate || itemIso(it.date); $("edPubTime").value = it.pubTime || "20:30";
+    pubHint(); showPubStatus();
+  }
   $("edFrameBox").classList.toggle("hidden", it.kind!=="lazy");
   $("edSpeech").value = it.speech || "";
   $("edHead").value = it.head || "";
@@ -807,9 +861,125 @@ function edAutosave(){
 }
 ["edSpeech","edHead","edFrame"].forEach(id => $(id).addEventListener("input", edAutosave));
 $("edReady").onclick = () => { setReady(current, !current.ready); syncReadyBtn(); };
-$("edBack").onclick = () => { clearTimeout(editT); if($("edSaved").textContent === "…"){ const f = current.kind==="lazy" ? { head: $("edHead").value, frame: $("edFrame").value } : { speech: $("edSpeech").value, edited: true }; save(current, f); } show("app"); renderAll(); };
+$("edBack").onclick = () => { clearTimeout(editT); if($("edSaved").textContent === "…"){ if(current.kind === "post"){ const html = editorToTg($("edRich")); save(current, { html, speech: tgToPlain(html), edited: true }); show("app"); renderAll(); return; } const f = current.kind==="lazy" ? { head: $("edHead").value, frame: $("edFrame").value } : { speech: $("edSpeech").value, edited: true }; save(current, f); } show("app"); renderAll(); };
 $("edCopyText").onclick = async () => { try{ await navigator.clipboard.writeText($("edSpeech").value); flash("Текст скопирован"); }catch(e){ flash("Не получилось скопировать"); } };
 $("edCopy").onclick = async () => { try{ await navigator.clipboard.writeText(current.caption || ""); flash("Подпись скопирована"); }catch(e){ flash("Не получилось скопировать"); } };
+
+/* =================== TELEGRAM FORMATTING =================== */
+const escH = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+function plainToHtml(t){ return escH(String(t||"").replace(/\r/g,"")); }
+// Telegram HTML -> editor DOM html
+function tgToEditor(h){
+  return String(h||"").replace(/<tg-spoiler>/g,'<span class="tg-spoiler">').replace(/<\/tg-spoiler>/g,"</span>")
+    .replace(/<\/blockquote>\n/g,"</blockquote>").replace(/\n<blockquote>/g,"<blockquote>").replace(/\n/g,"<br>");
+}
+// editor DOM -> Telegram HTML (only tags Telegram understands)
+function editorToTg(root){
+  let out = "";
+  const walk = (node, ctx) => {
+    for(const n of node.childNodes){
+      if(n.nodeType === 3){ out += escH(n.nodeValue.replace(/\u00a0/g," ")); continue; }
+      if(n.nodeType !== 1) continue;
+      const tag = n.tagName.toLowerCase(), st = n.getAttribute("style") || "";
+      if(tag === "br"){ out += "\n"; continue; }
+      const block = /^(div|p|blockquote|li|h\d)$/.test(tag);
+      if(block && out && !out.endsWith("\n")) out += "\n";
+      const wraps = [];
+      if(tag === "b" || tag === "strong" || /font-weight:\s*(bold|[6-9]00)/.test(st)) wraps.push("b");
+      if(tag === "i" || tag === "em" || /font-style:\s*italic/.test(st)) wraps.push("i");
+      if(tag === "u" || /underline/.test(st)) wraps.push("u");
+      if(tag === "s" || tag === "strike" || tag === "del" || /line-through/.test(st)) wraps.push("s");
+      if(tag === "tg-spoiler" || (tag === "span" && n.classList.contains("tg-spoiler"))) wraps.push("tg-spoiler");
+      if(tag === "blockquote" && !ctx.quote) wraps.push("blockquote");
+      let open = "", close = "";
+      if(tag === "a" && n.getAttribute("href")){ open += `<a href="${escH(n.getAttribute("href")).replace(/"/g,"&quot;")}">`; close = "</a>" + close; }
+      wraps.forEach(w => { open += `<${w}>`; close = `</${w}>` + close; });
+      out += open;
+      walk(n, { quote: ctx.quote || tag === "blockquote" });
+      if(close && out.endsWith("\n") && wraps.includes("blockquote")){ out = out.slice(0,-1); out += close + "\n"; }
+      else out += close;
+      if(block && !out.endsWith("\n")) out += "\n";
+    }
+  };
+  walk(root, {});
+  return out.replace(/<(b|i|u|s|tg-spoiler)><\/\1>/g,"").replace(/\n{3,}/g,"\n\n").replace(/^\n+|\n+$/g,"");
+}
+const tgToPlain = h => { const d = document.createElement("div"); d.innerHTML = String(h||"").replace(/\n/g,"<br>"); return (d.innerText || d.textContent || "").trim(); };
+
+/* post editor */
+try{ document.execCommand("styleWithCSS", false, false); }catch(e){}
+function richSave(){
+  if(!current || current.kind !== "post") return;
+  clearTimeout(editT); $("edSaved").textContent = "…";
+  editT = setTimeout(() => {
+    const html = editorToTg($("edRich"));
+    save(current, { html, speech: tgToPlain(html), edited: true }); $("edSaved").textContent = "сохранено";
+  }, 700);
+}
+$("edRich").addEventListener("input", richSave);
+$("edRich").addEventListener("paste", e => {
+  e.preventDefault();
+  const t = (e.clipboardData || window.clipboardData).getData("text/plain");
+  document.execCommand("insertText", false, t);
+});
+function wrapSel(cls){
+  const sel = window.getSelection(); if(!sel.rangeCount || sel.isCollapsed) return;
+  const r = sel.getRangeAt(0); const span = document.createElement("span"); span.className = cls;
+  try{ span.appendChild(r.extractContents()); r.insertNode(span); }catch(e){}
+}
+$("rtBar").querySelectorAll("button").forEach(b => {
+  b.addEventListener("mousedown", e => e.preventDefault());
+  b.onclick = () => {
+    const c = b.dataset.c; $("edRich").focus();
+    if(c === "quote"){
+      const inQ = (() => { let n = window.getSelection().anchorNode; while(n && n !== $("edRich")){ if(n.nodeName === "BLOCKQUOTE") return true; n = n.parentNode; } return false; })();
+      document.execCommand("formatBlock", false, inQ ? "div" : "blockquote");
+    }
+    else if(c === "spoiler") wrapSel("tg-spoiler");
+    else if(c === "link"){ const u = prompt("Ссылка (https://…)"); if(u) document.execCommand("createLink", false, u.trim()); }
+    else if(c === "clear"){ document.execCommand("removeFormat"); document.execCommand("unlink"); }
+    else document.execCommand(c);
+    richSave();
+  };
+});
+function pubHint(){
+  const t = $("edPubTime").value; if(!t){ $("edPubHint").textContent = ""; return; }
+  const [h, m] = t.split(":").map(Number); const v = (h + 4) % 24;
+  $("edPubHint").textContent = `По Нячангу это ${pad(v)}:${pad(m)}.`;
+}
+function pubFieldsSave(){
+  if(!current) return;
+  pubHint();
+  save(current, { tg: $("edTg").value.trim().toLowerCase(), pubDate: $("edPubDate").value, pubTime: $("edPubTime").value, pubTz: "Europe/Moscow" });
+}
+["edTg","edPubDate","edPubTime"].forEach(id => $(id).addEventListener("change", pubFieldsSave));
+$("edCopyRich").onclick = async () => { try{ await navigator.clipboard.writeText(tgToPlain(editorToTg($("edRich")))); flash("Текст скопирован"); }catch(e){ flash("Не получилось скопировать"); } };
+
+/* статусы Шефа: коллекция pubstatus/{id}, пишет только Шеф */
+function hashStr(s){ let h = 5381; for(let i=0;i<s.length;i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
+function stInfo(x){
+  const st = pubst[x._doc];
+  if(!x.ready) return null;
+  if(!st || (st.hash && st.hash !== hashStr(x.html || "")) && st.state !== "sent") return { cls:"wait", short:"ждёт Шефа", long:"Текст готов. Шеф заберёт его на проверку в ближайшие минуты." };
+  const when = st.publishAt ? ` · ${st.publishAt}` : "";
+  switch(st.state){
+    case "checking": return { cls:"wait", short:"на проверке", long:"Корректор проверяет текст." };
+    case "stopped": return { cls:"bad", short:"остановлен", long:"Остановлен Корректором: " + (st.reason || "причина не указана") + ". Поправьте текст — проверка запустится заново." };
+    case "wait_approval": return { cls:"wait", short:"нужно одобрение", long:"Проверку прошёл. В тексте есть цена или продажа — нужно ваше «Опубликовать».", approve:true };
+    case "queued": return { cls:"ok", short:"в очереди" + when, long:"Проверку прошёл, выйдет" + (st.publishAt ? " " + st.publishAt : "") + "." };
+    case "sent": return { cls:"ok", short:"опубликован", long:"Опубликован" + (st.link ? `: <a href="${escH(st.link)}" target="_blank">открыть в канале</a>` : ".") };
+    case "failed": return { cls:"bad", short:"ошибка", long:"Не опубликовался: " + (st.reason || "ошибка") + "." };
+  }
+  return null;
+}
+function showPubStatus(){
+  const box = $("edStatus"); if(!current || current.kind !== "post"){ box.classList.add("hidden"); return; }
+  const st = stInfo(current);
+  if(!st){ box.classList.add("hidden"); return; }
+  box.className = "pstat " + st.cls;
+  box.innerHTML = st.long.replace(/^([^<]*)$/, m => escH(m)) + (st.approve ? `<div class="btns" style="margin-bottom:0"><button class="pill" id="edApprove">Опубликовать</button></div>` : "");
+  const a = $("edApprove"); if(a) a.onclick = () => { save(current, { approvedHash: hashStr(current.html || "") }); flash("Одобрено"); };
+}
 
 /* lazy card */
 function openItem(it){
