@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Суфлёр">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Суфлёр</title>
+<style>
+  :root{
+    --bg:#000; --fg:#f4f1ea; --dim:rgba(244,241,234,.38); --soft:rgba(244,241,234,.78);
+    --accent:#e8c27a; --panel:#141414; --line:#262626; --ok:#6fcf8f; --bad:#e46b6b;
+    --fs:40px; --w:92%;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif}
+  button{font:inherit;color:inherit;background:#222;border:1px solid #333;border-radius:12px;padding:12px 16px}
+  button.primary{background:var(--accent);color:#111;border-color:var(--accent);font-weight:600}
+  button:disabled{opacity:.4}
+  .hidden{display:none!important}
+
+  /* Editor */
+  #editor{padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 24px);max-width:720px;margin:0 auto}
+  h1{font-size:22px;margin:4px 0 14px}
+  textarea{width:100%;min-height:42vh;background:var(--panel);color:var(--fg);border:1px solid var(--line);
+    border-radius:14px;padding:14px;font-size:17px;line-height:1.45;resize:vertical}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}
+  .row label{font-size:15px;color:var(--soft)}
+  .seg{display:flex;border:1px solid #333;border-radius:12px;overflow:hidden}
+  .seg button{border:0;border-radius:0;background:#1a1a1a}
+  .seg button.on{background:#3a3326;color:var(--accent)}
+  .status{font-size:15px;color:var(--soft);min-height:22px}
+  .status.bad{color:var(--bad)} .status.ok{color:var(--ok)}
+  .hint{font-size:13px;color:var(--dim);line-height:1.4}
+  input[type=range]{flex:1;min-width:140px}
+
+  /* Prompter */
+  #prompter{position:fixed;inset:0;background:var(--bg);overflow:hidden;touch-action:none}
+  #track{position:absolute;left:0;right:0;top:0;will-change:transform;transition:transform .35s ease-out}
+  #text{width:var(--w);margin:0 auto;font-size:var(--fs);line-height:1.32;font-weight:600;letter-spacing:.005em}
+  .ln{padding:.08em 0;color:var(--soft);transition:color .25s, opacity .25s}
+  .ln.past{color:var(--dim)}
+  .ln.cur{color:var(--fg)}
+  .ln.cur .w.read{color:var(--accent)}
+  .w.read{color:var(--dim)}
+  .ln.cur .w.read{opacity:.95}
+  .rm{color:#7c7c7c;font-weight:400;font-style:italic;font-size:.62em;vertical-align:middle}
+  .pause{height:1.1em;display:flex;align-items:center;color:#5a5a5a;font-size:.5em;font-weight:400;letter-spacing:.4em}
+  #guide{position:absolute;left:0;right:0;height:0;border-top:1px dashed rgba(232,194,122,.18);pointer-events:none}
+
+  #bar{position:absolute;left:0;right:0;bottom:0;padding:10px 12px calc(env(safe-area-inset-bottom) + 10px);
+    display:flex;gap:8px;justify-content:center;align-items:center;background:linear-gradient(transparent,rgba(0,0,0,.85) 35%);
+    transition:opacity .3s}
+  #bar button{padding:10px 13px;font-size:16px;background:rgba(40,40,40,.85)}
+  #bar.faded{opacity:.12}
+  #mic{width:12px;height:12px;border-radius:50%;background:#444;flex:none}
+  #mic.on{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+  #mic.voice{background:var(--accent);box-shadow:0 0 14px var(--accent)}
+  #mic.off{background:var(--bad)}
+  #count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:120px;font-weight:700;
+    color:var(--accent);background:rgba(0,0,0,.6);pointer-events:none}
+  #debug{position:absolute;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 6px);font:12px/1.35 ui-monospace,Menlo,monospace;
+    color:#9fd;background:rgba(0,0,0,.75);border:1px solid #233;border-radius:8px;padding:6px 8px;pointer-events:none;white-space:pre-wrap}
+</style>
+</head>
+<body>
+
+<section id="editor">
+  <h1>Суфлёр · тест</h1>
+  <textarea id="script" placeholder="Вставьте текст рилса"></textarea>
+  <p class="hint">Пустая строка — пауза. Пометки в квадратных скобках, например [пауза] или [тише], видны серым и не читаются. Числа лучше писать словами: «десять», а не «10».</p>
+
+  <div class="row">
+    <label>Режим</label>
+    <div class="seg" id="modeSeg">
+      <button data-mode="voice" class="on">За голосом</button>
+      <button data-mode="manual">Скорость</button>
+    </div>
+  </div>
+  <div class="row" id="wpmRow">
+    <label>Скорость, слов/мин</label>
+    <input type="range" id="wpm" min="60" max="220" step="5" value="130">
+    <span id="wpmVal">130</span>
+  </div>
+  <div class="row">
+    <label>Шрифт</label><input type="range" id="fs" min="24" max="72" step="2" value="40"><span id="fsVal">40</span>
+  </div>
+  <div class="row">
+    <label>Ширина</label><input type="range" id="w" min="60" max="100" step="2" value="92"><span id="wVal">92%</span>
+  </div>
+  <div class="row">
+    <label><input type="checkbox" id="freeAsr"> Тест: распознавать без словаря сценария</label>
+  </div>
+  <div class="row">
+    <label><input type="checkbox" id="showDebug" checked> Показывать, что слышит</label>
+  </div>
+
+  <div class="row">
+    <button class="primary" id="startBtn">Начать</button>
+    <button id="loadBtn">Загрузить модель</button>
+  </div>
+  <div class="status" id="status"></div>
+  <p class="hint">Первая загрузка — около 45 МБ, лучше по Wi‑Fi. Потом модель хранится в телефоне и работает без интернета.</p>
+</section>
+
+<section id="prompter" class="hidden">
+  <div id="guide"></div>
+  <div id="track"><div id="text"></div></div>
+  <div id="debug" class="hidden"></div>
+  <div id="count" class="hidden">3</div>
+  <div id="bar">
+    <span id="mic"></span>
+    <button id="pauseBtn">⏸</button>
+    <button id="restartBtn">⟲</button>
+    <button id="fsMinus">A−</button>
+    <button id="fsPlus">A+</button>
+    <button id="closeBtn">✕</button>
+  </div>
+</section>
+
+<script src="vosk.js"></script>
+<script>
+"use strict";
+/* ---------- settings ---------- */
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem("sf_"+k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem("sf_"+k, JSON.stringify(v)); }catch(e){} }
+};
+const $ = id => document.getElementById(id);
+const SAMPLE = `Есть состояние, когда ты вроде бы всё делаешь правильно.
+Встаёшь, работаешь, отвечаешь людям.
+
+А внутри тихо и пусто.
+
+[пауза]
+Это не лень и не слабость.
+Это сигнал, что ты давно живёшь не своим темпом.
+
+Попробуй сегодня одну вещь.
+Остановись на минуту и спроси себя: чего я сейчас на самом деле хочу?
+Не что надо. А чего хочу.
+
+Ответ может удивить.`;
+
+const S = {
+  mode: store.get("mode","voice"), wpm: store.get("wpm",130), fs: store.get("fs",40), w: store.get("w",92),
+  debug: store.get("debug", true), free: false
+};
+$("script").value = store.get("script", SAMPLE);
+
+/* ---------- text model ---------- */
+// words[] — tracked words: {norm, line, el}; lines[] — {el, first, last}
+let words = [], lines = [];
+const norm = s => s.toLowerCase().replace(/ё/g,"е").replace(/[^a-zа-я0-9-]/g,"").replace(/^-+|-+$/g,"");
+
+function build(text){
+  const box = $("text"); box.innerHTML = ""; words = []; lines = [];
+  const paras = text.replace(/\r/g,"").split("\n");
+  for(const p of paras){
+    if(!p.trim()){ addPause(box); continue; }
+    // tokens: remarks [..] stay whole
+    const toks = p.match(/\[[^\]]*\]|[^\s\[\]]+/g) || [];
+    let cur = [], cnt = 0;
+    const flush = () => { if(cur.length){ addLine(box, cur); cur = []; cnt = 0; } };
+    for(let i=0;i<toks.length;i++){
+      const t = toks[i];
+      const isRm = t.startsWith("[");
+      cur.push(t); if(!isRm && norm(t)) cnt++;
+      const endsPunct = /[.,!?;:…—–]$/.test(t);
+      const left = toks.slice(i+1).filter(x=>!x.startsWith("[")).length;
+      if((cnt>=6 && left>=2) || cnt>=8 || (endsPunct && cnt>=3 && left>=2) || (/[.!?…]$/.test(t) && cnt>=1 && left>=1)) flush();
+    }
+    flush();
+  }
+}
+function addPause(box){
+  const d = document.createElement("div"); d.className="pause"; d.textContent="· · ·";
+  box.appendChild(d);
+}
+function addLine(box, toks){
+  const d = document.createElement("div"); d.className="ln";
+  const li = lines.length; const first = words.length;
+  toks.forEach((t, i) => {
+    if(i) d.appendChild(document.createTextNode(" "));
+    const sp = document.createElement("span");
+    if(t.startsWith("[")){ sp.className="rm"; sp.textContent=t; }
+    else { sp.className="w"; sp.textContent=t; const n = norm(t);
+      if(n) words.push({norm:n, line:li, el:sp}); }
+    d.appendChild(sp);
+  });
+  d.addEventListener("click", () => jumpToLine(li));
+  lines.push({el:d, first, last:words.length-1});
+  box.appendChild(d);
+}
+
+/* ---------- position & render ---------- */
+let pos = 0;          // index of next word to read
+let curLine = -1;
+function setPos(p){
+  pos = Math.max(0, Math.min(words.length, p));
+  for(let i=0;i<words.length;i++) words[i].el.classList.toggle("read", i<pos);
+  const li = pos < words.length ? words[pos].line : lines.length-1;
+  if(li !== curLine){
+    curLine = li;
+    lines.forEach((l,i)=>{ l.el.classList.toggle("cur", i===li); l.el.classList.toggle("past", i<li); });
+    scrollToLine(li);
+  }
+}
+function scrollToLine(li){
+  if(li<0 || !lines[li]) return;
+  const H = window.innerHeight, anchor = H*0.30;
+  $("guide").style.top = anchor+"px";
+  const el = lines[li].el;
+  const y = el.offsetTop + el.offsetHeight/2;
+  $("track").style.transform = `translateY(${Math.round(anchor - y)}px)`;
+}
+function jumpToLine(li){
+  if(!lines[li]) return;
+  const f = lines[li].first;
+  if(f > lines[li].last) return;
+  setPos(f); uStart = f; lastHypLen = 0;
+  if(S.mode==="manual") manualAcc = 0;
+}
+
+/* ---------- matching ---------- */
+let uStart = 0, lastHypLen = 0;
+function same(a,b){
+  if(a===b) return true;
+  const m = Math.min(a.length,b.length);
+  if(m<4) return false;
+  let k=0; while(k<m && a[k]===b[k]) k++;
+  return k>=4 && k>=m-2;
+}
+function seqAt(s, tail){ for(let i=0;i<tail.length;i++){ if(!words[s+i] || !same(words[s+i].norm, tail[i])) return false; } return true; }
+
+function onHyp(text, isFinal){
+  const H = text.split(/\s+/).map(norm).filter(w => w && w!=="unk" && w!=="[unk]");
+  showHeard(text, isFinal);
+  if(!H.length){ if(isFinal){ uStart = pos; lastHypLen = 0; } return; }
+
+  // 1) greedy alignment inside a small window
+  let j = uStart;
+  for(const w of H){
+    for(let k=j; k<Math.min(words.length, j+6); k++){
+      if(same(words[k].norm, w)){ j = k+1; break; }
+    }
+  }
+  let cand = Math.max(pos, j), back = false;
+
+  // 2) skipped phrase: 3 heard words in a row further ahead
+  if(H.length>=3 && H.length>lastHypLen){
+    const tail = H.slice(-3);
+    if(!(cand>=3 && seqAt(cand-3, tail))){
+      for(let s=pos; s<Math.min(words.length-2, pos+80); s++){
+        if(seqAt(s, tail)){ if(s+3>cand) cand = s+3; break; }
+      }
+      // 3) restarted a line: at most 2 lines back
+      const curL = pos<words.length ? words[pos].line : lines.length-1;
+      const fromL = Math.max(0, curL-2);
+      const from = lines[fromL] ? lines[fromL].first : 0;
+      if(cand===pos){
+        for(let s=Math.max(0,pos-3); s>=from; s--){
+          if(seqAt(s, tail) && s+3<pos){ cand = s+3; back = true; break; }
+        }
+      }
+    }
+  }
+  lastHypLen = H.length;
+  if(cand!==pos && (cand>pos || back)) setPos(cand);
+  if(isFinal){ uStart = pos; lastHypLen = 0; }
+}
+
+/* ---------- speech (Vosk) ---------- */
+const MODEL_URL = "model.tar.gz";
+let model = null, rec = null, ctx = null, stream = null, src = null, node = null;
+let listening = false, paused = false, lastVoice = 0, heard = "", heardFinal = "";
+let tModel = 0, tFirstPartial = 0, partials = 0;
+
+async function loadModel(){
+  if(model) return model;
+  if(typeof Vosk==="undefined") throw new Error("библиотека распознавания не загрузилась");
+  const t0 = performance.now();
+  status("Загружаю модель…", "");
+  const tick = setInterval(()=>status(`Загружаю модель… ${Math.round((performance.now()-t0)/1000)} с`,""), 1000);
+  try{
+    model = await Vosk.createModel(MODEL_URL);
+  } finally { clearInterval(tick); }
+  tModel = (performance.now()-t0)/1000;
+  status(`Модель готова за ${tModel.toFixed(1)} с`, "ok");
+  return model;
+}
+
+function grammar(){
+  const set = new Set();
+  for(const w of words){ set.add(w.norm); }
+  // ё-variants from the original text
+  ($("script").value.toLowerCase().match(/[а-яё-]+/g)||[]).forEach(t=>{ const c=t.replace(/^-+|-+$/g,""); if(c) set.add(c); });
+  const phrases = [];
+  lines.forEach(l => { const ws = words.slice(l.first, l.last+1).map(w=>w.norm); if(ws.length) phrases.push(ws.join(" ")); });
+  return JSON.stringify([...phrases, ...set, "[unk]"]);
+}
+
+async function startMic(){
+  ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+  if(ctx.state!=="running") await ctx.resume();
+  stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true, channelCount:1}});
+  await loadModel();
+  makeRecognizer();
+  src = ctx.createMediaStreamSource(stream);
+  node = ctx.createScriptProcessor(2048, 1, 1);
+  node.onaudioprocess = e => {
+    if(!listening || paused || !rec) return;
+    const d = e.inputBuffer.getChannelData(0);
+    let peak = 0; for(let i=0;i<d.length;i+=8){ const a=Math.abs(d[i]); if(a>peak) peak=a; }
+    if(peak>0.04) lastVoice = performance.now();
+    try{ rec.acceptWaveform(e.inputBuffer); }catch(err){ dbg("ошибка: "+err); }
+  };
+  src.connect(node); node.connect(ctx.destination);
+  listening = true;
+}
+function makeRecognizer(){
+  if(rec){ try{ rec.remove(); }catch(e){} }
+  rec = S.free ? new model.KaldiRecognizer(ctx.sampleRate) : new model.KaldiRecognizer(ctx.sampleRate, grammar());
+  rec.on("partialresult", m => {
+    const t = (m.result && m.result.partial) || "";
+    if(t){ partials++; if(!tFirstPartial) tFirstPartial = performance.now(); }
+    if(!paused) onHyp(t, false);
+  });
+  rec.on("result", m => { const t = (m.result && m.result.text) || ""; if(!paused) onHyp(t, true); });
+  rec.on("error", m => dbg("ошибка распознавания: "+(m.error||"")));
+}
+function stopMic(){
+  listening = false;
+  try{ node && node.disconnect(); src && src.disconnect(); }catch(e){}
+  try{ stream && stream.getTracks().forEach(t=>t.stop()); }catch(e){}
+  node = src = stream = null;
+  if(rec){ try{ rec.remove(); }catch(e){} rec = null; }
+}
+
+/* ---------- manual mode ---------- */
+let manualTimer = null, manualAcc = 0, lastT = 0;
+function startManual(){
+  lastT = performance.now(); manualAcc = 0;
+  manualTimer = setInterval(()=>{
+    const now = performance.now(), dt = (now-lastT)/1000; lastT = now;
+    if(paused) return;
+    manualAcc += dt * S.wpm/60;
+    if(manualAcc>=1){ const n = Math.floor(manualAcc); manualAcc -= n; setPos(pos+n); }
+  }, 100);
+}
+function stopManual(){ clearInterval(manualTimer); manualTimer = null; }
+
+/* ---------- wake lock ---------- */
+let wake = null;
+async function keepAwake(){ try{ if("wakeLock" in navigator){ wake = await navigator.wakeLock.request("screen"); } }catch(e){} }
+document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible" && !$("prompter").classList.contains("hidden")) keepAwake(); });
+
+/* ---------- UI ---------- */
+function status(t, cls){ const s=$("status"); s.textContent=t; s.className="status "+(cls||""); }
+function showHeard(t, fin){ if(fin){ heardFinal = t || heardFinal; heard=""; } else heard = t; renderDebug(); }
+let dbgExtra = "";
+function dbg(t){ dbgExtra = t; renderDebug(); }
+function renderDebug(){
+  if(!S.debug) return;
+  const tail = s => s.split(/\s+/).slice(-8).join(" ");
+  $("debug").textContent =
+    `слышу: ${tail(heard) || "—"}\nпоследнее: ${tail(heardFinal) || "—"}\n`+
+    `слово ${Math.min(pos,words.length)}/${words.length} · ${ctx?ctx.sampleRate:"—"} Гц · модель ${tModel?tModel.toFixed(1)+" с":"—"}`+
+    (S.free?" · без словаря":"")+(dbgExtra?`\n${dbgExtra}`:"");
+}
+setInterval(()=>{
+  const m = $("mic"); if(!m) return;
+  m.className = !listening ? (S.mode==="voice" && !$("prompter").classList.contains("hidden") ? "off" : "") :
+    (performance.now()-lastVoice<400 ? "voice" : "on");
+}, 120);
+
+function applyLook(){
+  document.documentElement.style.setProperty("--fs", S.fs+"px");
+  document.documentElement.style.setProperty("--w", S.w+"%");
+  $("fs").value=S.fs; $("fsVal").textContent=S.fs; $("w").value=S.w; $("wVal").textContent=S.w+"%";
+  $("wpm").value=S.wpm; $("wpmVal").textContent=S.wpm;
+  document.querySelectorAll("#modeSeg button").forEach(b=>b.classList.toggle("on", b.dataset.mode===S.mode));
+  $("wpmRow").classList.toggle("hidden", S.mode!=="manual");
+  $("showDebug").checked = S.debug;
+  requestAnimationFrame(()=>scrollToLine(curLine));
+}
+document.querySelectorAll("#modeSeg button").forEach(b=>b.onclick=()=>{ S.mode=b.dataset.mode; store.set("mode",S.mode); applyLook(); });
+$("wpm").oninput = e=>{ S.wpm=+e.target.value; store.set("wpm",S.wpm); applyLook(); };
+$("fs").oninput = e=>{ S.fs=+e.target.value; store.set("fs",S.fs); applyLook(); };
+$("w").oninput = e=>{ S.w=+e.target.value; store.set("w",S.w); applyLook(); };
+$("showDebug").onchange = e=>{ S.debug=e.target.checked; store.set("debug",S.debug); };
+$("freeAsr").onchange = e=>{ S.free=e.target.checked; };
+$("script").oninput = e=> store.set("script", e.target.value);
+$("fsMinus").onclick = ()=>{ S.fs=Math.max(24,S.fs-4); store.set("fs",S.fs); applyLook(); };
+$("fsPlus").onclick = ()=>{ S.fs=Math.min(72,S.fs+4); store.set("fs",S.fs); applyLook(); };
+window.addEventListener("resize", ()=>scrollToLine(curLine));
+
+$("loadBtn").onclick = async ()=>{
+  $("loadBtn").disabled = true;
+  try{ await loadModel(); }catch(e){ status("Не загрузилась модель: "+(e.message||e), "bad"); }
+  $("loadBtn").disabled = false;
+};
+
+$("startBtn").onclick = async ()=>{
+  const text = $("script").value.trim();
+  if(!text){ status("Вставьте текст", "bad"); return; }
+  $("startBtn").disabled = true;
+  build(text); curLine = -1; pos = 0; uStart = 0; lastHypLen = 0; heard = heardFinal = dbgExtra = "";
+  if(S.mode==="voice"){
+    try{ await startMic(); }
+    catch(e){
+      status("Микрофон или распознавание не запустились: "+(e.message||e)+". Включаю ручную скорость.", "bad");
+      S.mode = "manual"; applyLook();
+    }
+  }
+  $("startBtn").disabled = false;
+  $("editor").classList.add("hidden"); $("prompter").classList.remove("hidden");
+  $("debug").classList.toggle("hidden", !S.debug);
+  applyLook(); setPos(0); renderDebug(); keepAwake();
+  await countdown();
+  paused = false; $("pauseBtn").textContent = "⏸";
+  if(S.mode==="manual") startManual();
+  fadeBarSoon();
+};
+
+function countdown(){
+  return new Promise(res=>{
+    paused = true; const c = $("count"); c.classList.remove("hidden"); let n = 3; c.textContent = n;
+    const t = setInterval(()=>{ n--; if(n<=0){ clearInterval(t); c.classList.add("hidden"); res(); } else c.textContent = n; }, 1000);
+  });
+}
+$("pauseBtn").onclick = ()=>{ paused = !paused; $("pauseBtn").textContent = paused ? "▶" : "⏸"; if(!paused){ uStart = pos; lastHypLen = 0; lastT = performance.now(); } };
+$("restartBtn").onclick = async ()=>{ setPos(0); uStart = 0; lastHypLen = 0; manualAcc = 0; if(rec && listening) makeRecognizer(); };
+$("closeBtn").onclick = ()=>{
+  stopManual(); stopMic(); paused = false;
+  try{ wake && wake.release(); }catch(e){} wake = null;
+  $("prompter").classList.add("hidden"); $("editor").classList.remove("hidden");
+  status(partials ? `Распознано фрагментов: ${partials}` : "", "");
+};
+let fadeT = null;
+function fadeBarSoon(){ clearTimeout(fadeT); $("bar").classList.remove("faded"); fadeT = setTimeout(()=>$("bar").classList.add("faded"), 3000); }
+$("bar").addEventListener("click", fadeBarSoon, true);
+$("prompter").addEventListener("touchstart", fadeBarSoon, {passive:true});
+
+applyLook();
+if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").catch(()=>{}); }
+</script>
+</body>
+</html>
