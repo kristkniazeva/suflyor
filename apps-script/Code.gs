@@ -2,6 +2,8 @@
  * «Между» → Google Календарь. Выгрузка в одну сторону, каждые 10 минут.
  * Один раз: Настройки проекта → Свойства скрипта → ROBOT_PASSWORD = пароль робота.
  * Потом выбрать функцию setup и нажать «Выполнить».
+ * Мгновенная выгрузка: Начать развертывание → Веб-приложение (выполнять как я, доступ: все).
+ * Приложение дёргает этот адрес после каждого сохранения, раз в 10 минут — запасная проверка.
  */
 const PROJECT_ID = "mezhdu-app";
 const API_KEY = "AIzaSyBqk0Xy3UCRhpcAei0627AtTi5dodsKxA8";
@@ -12,8 +14,17 @@ const DAYS_BACK = 30, DAYS_AHEAD = 90;
 
 function setup() {
   ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger("sync").timeBased().everyMinutes(10).create();
+  ScriptApp.newTrigger("syncNow").timeBased().everyMinutes(10).create();
   sync();
+}
+
+// приложение вызывает это сразу после сохранения дела
+function doPost() { syncNow(); return ContentService.createTextOutput("ok"); }
+function doGet() { syncNow(); return ContentService.createTextOutput("ok"); }
+function syncNow() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(60000)) return;
+  try { sync(); } finally { lock.releaseLock(); }
 }
 
 function sync() {
@@ -45,7 +56,7 @@ function sync() {
     cal.getEvents(new Date(from.getTime() - 864e5), new Date(to.getTime() + 2 * 864e5)).forEach(ev => {
       const key = ev.getTag("mz"); if (!key) return;          // события, созданные руками, не трогаем
       const w = want[key];
-      if (!w || w.cal !== pid || have[key] || ev.getTag("mzh") !== w.hash) { ev.deleteEvent(); if (w && w.cal === pid && !have[key]) log.updated++; else log.deleted++; Utilities.sleep(200); return; }
+      if (!w || w.cal !== pid || have[key] || ev.getTag("mzh") !== w.hash) { ev.deleteEvent(); if (w && w.cal === pid && !have[key]) log.updated++; else log.deleted++; Utilities.sleep(100); return; }
       have[key] = true;
     });
     Object.keys(want).forEach(key => {
@@ -58,7 +69,7 @@ function sync() {
         ev = cal.createAllDayEvent(w.title, Utilities.parseDate(w.date, cal.getTimeZone(), "yyyy-MM-dd"), { description: w.desc });
       }
       ev.setTag("mz", key); ev.setTag("mzh", w.hash);
-      log.created++; Utilities.sleep(300);
+      log.created++; Utilities.sleep(150);
     });
   });
   console.log(JSON.stringify(log));

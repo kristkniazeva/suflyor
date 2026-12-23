@@ -323,7 +323,7 @@
 <script src="vosk.js"></script>
 <script>
 "use strict";
-const VERSION = "12";
+const VERSION = "13";
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem("sf_"+k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -498,6 +498,7 @@ async function importPlan(text){
   }
   for(const [id, old] of existing){ if(!keep.has(id) && cats.has(cat(old.kind))){ batch.delete(FB.doc(db, "items", id)); n++; if(n >= 400) await flush(); } }
   await flush();
+  pingSync();
   return parsed;
 }
 
@@ -683,8 +684,17 @@ function renderCal(body){
 function saveTask(t, fields){
   Object.assign(t, fields);
   FB.updateDoc(FB.doc(db, "tasks", t._doc), { ...fields, updatedAt: FB.serverTimestamp(), updatedBy: user ? user.email : "" })
-    .catch(e => flash("Не сохранилось: " + e.code));
+    .then(pingSync).catch(e => flash("Не сохранилось: " + e.code));
   renderAll();
+}
+
+/* мгновенная выгрузка в Google: дёргаем скрипт после изменений */
+const SYNC_URL = "";
+let syncT = null;
+function pingSync(){
+  if(!SYNC_URL) return;
+  clearTimeout(syncT);
+  syncT = setTimeout(() => { fetch(SYNC_URL, { method: "POST", mode: "no-cors", body: "sync" }).catch(() => {}); }, 1500);
 }
 
 /* task form */
@@ -737,7 +747,7 @@ $("tSave").onclick = async () => {
     const ref = FB.doc(tasksCol);
     data.done = false; data.createdBy = user.email;
     tasks.push({ _doc: ref.id, ...data });
-    FB.setDoc(ref, data).catch(e => flash("Не сохранилось: " + e.code));
+    FB.setDoc(ref, data).then(pingSync).catch(e => flash("Не сохранилось: " + e.code));
   }
   calSel = date; const [yy, mm] = date.split("-").map(Number); calMonth = {y:yy, m:mm-1};
   show("app"); renderAll(); flash("Сохранено");
@@ -746,7 +756,7 @@ $("tDone").onclick = () => { if(curTask){ saveTask(curTask, { done: !curTask.don
 $("tDel").onclick = () => {
   if(!curTask || !confirm("Удалить это дело? Из Google Календаря оно тоже пропадёт.")) return;
   const id = curTask._doc; tasks = tasks.filter(x => x._doc !== id);
-  FB.deleteDoc(FB.doc(db, "tasks", id)).catch(e => flash("Не удалилось: " + e.code));
+  FB.deleteDoc(FB.doc(db, "tasks", id)).then(pingSync).catch(e => flash("Не удалилось: " + e.code));
   show("app"); renderAll();
 };
 
