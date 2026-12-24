@@ -250,6 +250,7 @@
       <div class="ed-l"><span>Что снять</span></div>
       <textarea class="ed-in" id="edFrame" style="min-height:140px"></textarea>
     </div>
+    <div class="btns" style="margin-top:28px"><button class="pill ghost" id="edDelete" style="color:var(--bad)">Удалить</button></div>
     <div id="edCapBox"><div class="ed-l"><span>Подпись</span><button class="pill ghost sm" id="edCopy">Скопировать</button></div>
     <div class="ed-c" id="edCaption"></div></div>
   </div>
@@ -353,7 +354,7 @@
 <script src="vosk.js"></script>
 <script>
 "use strict";
-const VERSION = "14";
+const VERSION = "15";
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem("sf_"+k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -576,6 +577,7 @@ function renderAll(){
     r.querySelector(".check").onclick = e => { e.stopPropagation(); tab === "texts" ? setReady(it, !it.ready) : setShot(it, !it.shot); };
     r.onclick = () => tab === "texts" ? openEditor(it) : openItem(it);
   });
+  const dp = $("delPosts"); if(dp) dp.onclick = deleteAllPosts;
   const t = $("resToggle"); if(t) t.onclick = () => { showReserve = !showReserve; renderAll(); };
   const a = $("allReady"); if(a) a.onclick = () => {
     const todo = items.filter(x => !x.reserve && !x.ready);
@@ -594,6 +596,7 @@ function renderTexts(body){
   if(!items.length){ body.innerHTML = `<div class="empty">Текстов пока нет.<br>Нажмите «Вставить план» и вставьте контент-план текстом — ролики разложатся по датам.</div>`; return; }
   let h = progress(main.filter(x=>x.ready).length, main.length, "Готово");
   if(main.some(x => !x.ready)) h += `<button class="link" id="allReady">Отметить все готовыми</button>`;
+  if(items.some(x => x.kind === "post")) h += ` <button class="link" id="delPosts" style="color:var(--bad);margin-left:14px">Удалить все посты</button>`;
   h += main.map(x => rowHtml(x, x.ready, true)).join("");
   if(res.length){
     h += `<div class="section"><span>Запас · ${res.length}</span><button class="pill ghost sm" id="resToggle">${showReserve?"Свернуть":"Показать"}</button></div>`;
@@ -979,6 +982,27 @@ function showPubStatus(){
   box.className = "pstat " + st.cls;
   box.innerHTML = st.long.replace(/^([^<]*)$/, m => escH(m)) + (st.approve ? `<div class="btns" style="margin-bottom:0"><button class="pill" id="edApprove">Опубликовать</button></div>` : "");
   const a = $("edApprove"); if(a) a.onclick = () => { save(current, { approvedHash: hashStr(current.html || "") }); flash("Одобрено"); };
+}
+
+/* удаление */
+$("edDelete").onclick = async () => {
+  if(!current) return;
+  const what = current.kind === "post" ? "пост" : "текст";
+  if(!confirm(`Удалить ${what} «${current.title}»? Вернуть его можно только повторной вставкой плана.`)) return;
+  const id = current._doc;
+  items = items.filter(x => x._doc !== id);
+  FB.deleteDoc(FB.doc(db, "items", id)).then(pingSync).catch(e => flash("Не удалилось: " + e.code));
+  current = null; show("app"); renderAll(); flash("Удалено");
+};
+async function deleteAllPosts(){
+  const posts = items.filter(x => x.kind === "post");
+  if(!posts.length) return;
+  if(!confirm(`Удалить все посты (${posts.length})? Рилсы останутся.`)) return;
+  const b = FB.writeBatch(db);
+  posts.forEach(x => b.delete(FB.doc(db, "items", x._doc)));
+  items = items.filter(x => x.kind !== "post");
+  b.commit().then(pingSync).catch(e => flash("Не удалилось: " + e.code));
+  renderAll(); flash("Посты удалены");
 }
 
 /* lazy card */
