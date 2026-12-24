@@ -355,7 +355,7 @@
 <script src="vosk.js"></script>
 <script>
 "use strict";
-const VERSION = "17";
+const VERSION = "18";
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem("sf_"+k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -971,7 +971,10 @@ function stInfo(x){
     case "stopped": return { cls:"bad", short:"остановлен", long:"Остановлен Корректором: " + (st.reason || "причина не указана") + ". Поправьте текст — проверка запустится заново." };
     case "wait_approval": return { cls:"wait", short:"ждёт «Опубликовать»", long:"Проверку прошёл. Нажмите «Опубликовать» здесь или в карточке Шефа в Telegram.", approve:true };
     case "queued": return { cls:"ok", short:"в очереди" + when, long:"Проверку прошёл, выйдет" + (st.publishAt ? " " + st.publishAt : "") + "." };
-    case "sent": return { cls:"ok", short:"опубликован", long:"Опубликован" + (st.link ? `: <a href="${escH(st.link)}" target="_blank">открыть в канале</a>` : ".") };
+    case "sent":
+      if(st.reason && /одобрен/.test(st.reason)) return { cls:"wait", short:"правка ждёт «Опубликовать»", long:"Пост уже в канале. Правка прошла проверку — нажмите «Опубликовать», и пост в канале обновится." + (st.link ? ` <a href="${escH(st.link)}" target="_blank">Открыть пост</a>` : ""), approve:true };
+      if(st.reason) return { cls:"bad", short:"опубликован · правка не прошла", long:"Пост в канале не изменён: " + escH(st.reason) + (st.link ? ` <a href="${escH(st.link)}" target="_blank">Открыть пост</a>` : "") };
+      return { cls:"ok", short:"опубликован", long:"Опубликован" + (st.link ? `: <a href="${escH(st.link)}" target="_blank">открыть в канале</a>` : ".") };
     case "skipped": return { cls:"bad", short:"отложен", long:"Отложен в Шефе. Чтобы вернуть, поменяйте дату или текст и снова поставьте «текст готов»." };
     case "failed": return { cls:"bad", short:"ошибка", long:"Не опубликовался: " + (st.reason || "ошибка") + "." };
   }
