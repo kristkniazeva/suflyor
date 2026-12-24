@@ -355,7 +355,7 @@
 <script src="vosk.js"></script>
 <script>
 "use strict";
-const VERSION = "16";
+const VERSION = "17";
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem("sf_"+k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -969,9 +969,10 @@ function stInfo(x){
   switch(st.state){
     case "checking": return { cls:"wait", short:"на проверке", long:"Корректор проверяет текст." };
     case "stopped": return { cls:"bad", short:"остановлен", long:"Остановлен Корректором: " + (st.reason || "причина не указана") + ". Поправьте текст — проверка запустится заново." };
-    case "wait_approval": return { cls:"wait", short:"нужно одобрение", long:"Проверку прошёл. В тексте есть цена или продажа — нужно ваше «Опубликовать».", approve:true };
+    case "wait_approval": return { cls:"wait", short:"ждёт «Опубликовать»", long:"Проверку прошёл. Нажмите «Опубликовать» здесь или в карточке Шефа в Telegram.", approve:true };
     case "queued": return { cls:"ok", short:"в очереди" + when, long:"Проверку прошёл, выйдет" + (st.publishAt ? " " + st.publishAt : "") + "." };
     case "sent": return { cls:"ok", short:"опубликован", long:"Опубликован" + (st.link ? `: <a href="${escH(st.link)}" target="_blank">открыть в канале</a>` : ".") };
+    case "skipped": return { cls:"bad", short:"отложен", long:"Отложен в Шефе. Чтобы вернуть, поменяйте дату или текст и снова поставьте «текст готов»." };
     case "failed": return { cls:"bad", short:"ошибка", long:"Не опубликовался: " + (st.reason || "ошибка") + "." };
   }
   return null;
