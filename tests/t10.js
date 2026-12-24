@@ -1,0 +1,17 @@
+const fs=require('fs'); const {JSDOM}=require('jsdom');
+let html=fs.readFileSync('/home/claude/repo-suflyor/index.html','utf8').replace('<script src="vosk.js"></script>','').replace('<script src="fb.js"></script>','<script>'+fs.readFileSync('mockfb2.js','utf8')+'</script>');
+const reels=fs.readFileSync('/mnt/user-data/uploads/f672216b-attachment.txt','utf8'), plan=JSON.parse(fs.readFileSync('/tmp/posts_bot.json','utf8')).content;
+const w=new JSDOM(html,{runScripts:'dangerously',pretendToBeVisual:true,url:'https://example.com/suflyor/'}).window, d=w.document, E=s=>w.eval(s), $=id=>d.getElementById(id);
+w.confirm=()=>true; const errs=[]; w.addEventListener('error',e=>errs.push(e.message));
+const ok=(c,m)=>console.log((c?'OK  ':'FAIL')+' '+m); const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const paste=async t=>{ $('pasteBtn').click(); $('planText').value=t; $('planSave').click(); await wait(100); };
+(async()=>{ await wait(20); $('loginEmail').value='test@example.com'; $('loginPass').value='x'; $('loginBtn').click(); await wait(50);
+ d.querySelector('.tabbar button[data-tab=texts]').click(); await paste(reels); await paste(plan);
+ const n0=E('items').length, p0=E('items').filter(x=>x.kind==='post').length;
+ [...d.querySelectorAll('#appBody .row')].find(r=>/пост/.test(r.textContent)).click(); await wait(10);
+ $('edDelete').click(); await wait(30);
+ ok(E('items').length===n0-1 && E('FB._cols').items.size===n0-1,'один пост удалён');
+ $('delPosts').click(); await wait(30);
+ ok(E('items').every(x=>x.kind!=='post') && E('items').length===n0-p0,'все посты удалены, рилсы на месте: '+E('items').length);
+ ok(!$('delPosts'),'кнопка пропала'); ok(!errs.length,'ошибок нет '+errs);
+ process.exit(0);})();

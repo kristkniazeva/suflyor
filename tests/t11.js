@@ -1,0 +1,17 @@
+const fs=require('fs'); const {JSDOM}=require('jsdom');
+let html=fs.readFileSync('/home/claude/repo-suflyor/index.html','utf8').replace('<script src="vosk.js"></script>','').replace('<script src="fb.js"></script>','<script>'+fs.readFileSync('mockfb2.js','utf8')+'</script>');
+const reels=fs.readFileSync('/mnt/user-data/uploads/f672216b-attachment.txt','utf8');
+const w=new JSDOM(html,{runScripts:'dangerously',pretendToBeVisual:true,url:'https://example.com/suflyor/'}).window, d=w.document, E=s=>w.eval(s), $=id=>d.getElementById(id);
+w.confirm=()=>true; const errs=[]; w.addEventListener('error',e=>errs.push(e.message));
+const ok=(c,m)=>console.log((c?'OK  ':'FAIL')+' '+m); const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const paste=async t=>{ $('pasteBtn').click(); $('planText').value=t; $('planSave').click(); await wait(100); };
+(async()=>{ await wait(20); $('loginEmail').value='test@example.com'; $('loginPass').value='x'; $('loginBtn').click(); await wait(50);
+ d.querySelector('.tabbar button[data-tab=texts]').click(); await paste(reels);
+ d.querySelector('#appBody .row').click(); await wait(10);
+ const it=E('current'); ok($('edCaption').value===(it.caption||'') && it.caption,'подпись в поле: '+(it.caption||'').slice(0,40));
+ $('edCaption').value='Новая подпись #между #энергия'; $('edCaption').dispatchEvent(new w.Event('input')); await wait(800);
+ ok(E('FB._cols').items.get(it._doc).caption==='Новая подпись #между #энергия','подпись сохранилась');
+ ok(/хештегов: 2/.test($('edCapInfo').textContent),'счётчик: '+$('edCapInfo').textContent);
+ $('edBack').click(); await paste(reels);
+ ok(E('FB._cols').items.get(it._doc).caption==='Новая подпись #между #энергия','повторная вставка плана не затирает правку подписи');
+ ok(!errs.length,'ошибок нет '+errs); process.exit(0);})();

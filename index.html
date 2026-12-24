@@ -358,7 +358,7 @@
 <script src="vosk.js"></script>
 <script>
 "use strict";
-const VERSION = "22";
+const VERSION = "23";
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem("sf_"+k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -460,7 +460,9 @@ let items = [];          // all reels, ordered as in the plan
 let tasks = [], unsubT = null, pubst = {}, unsubS = null;
 const tasksCol = FB.collection(db, "tasks");
 let user = null, unsub = null, gotFirst = false;
-const NAMES = { "kristkniazeva@gmail.com": "Кристина", "chernyimarlin001@gmail.com": "Ярослав" };
+// имена по хэшу почты, чтобы адреса не лежали в открытом коде
+const NAME_BY_HASH = { "1jypw2q": "Кристина", "ikkzz6": "Ярослав" };
+const NAMES = new Proxy({}, { get: (_, email) => typeof email === "string" ? NAME_BY_HASH[hashStr(email.toLowerCase())] : undefined });
 
 function startAuth(){ FB.onAuthStateChanged(auth, u => {
   user = u;
@@ -639,7 +641,7 @@ const PROJ = [
 ];
 const projOf = id => PROJ.find(p => p.id === id) || PROJ[0];
 const WHO = [{id:"k", name:"Кристина"},{id:"y", name:"Ярослав"},{id:"both", name:"Оба"}];
-const myWho = () => user && user.email === "chernyimarlin001@gmail.com" ? "y" : "k";
+const myWho = () => user && NAMES[user.email] === "Ярослав" ? "y" : "k";
 const pad = n => String(n).padStart(2,"0");
 const isoOf = d => d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const todayIso = () => isoOf(new Date());
