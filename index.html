@@ -358,7 +358,7 @@
 <script src="vosk.js"></script>
 <script>
 "use strict";
-const VERSION = "21";
+const VERSION = "22";
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem("sf_"+k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -964,7 +964,10 @@ function pubHint(){
 function pubFieldsSave(){
   if(!current) return;
   pubHint();
-  save(current, { tg: $("edTg").value.trim().toLowerCase(), pubDate: $("edPubDate").value, pubTime: $("edPubTime").value, pubTz: "Europe/Moscow" });
+  const f = { tg: $("edTg").value.trim().toLowerCase(), pubDate: $("edPubDate").value, pubTime: $("edPubTime").value, pubTz: "Europe/Moscow" };
+  // новое время или метка = новое одобрение (нужна новая карточка)
+  if(f.pubDate !== current.pubDate || f.pubTime !== current.pubTime || f.tg !== current.tg) f.approvedHash = "";
+  save(current, f);
 }
 ["edTg","edPubDate","edPubTime"].forEach(id => $(id).addEventListener("change", pubFieldsSave));
 // «Выложить сейчас»: ставит время выхода через 3 минуты по Москве (UTC+3)
