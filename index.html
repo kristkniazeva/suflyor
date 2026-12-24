@@ -254,7 +254,8 @@
     </div>
     <div class="btns" style="margin-top:28px"><button class="pill ghost" id="edDelete" style="color:var(--bad)">Удалить</button></div>
     <div id="edCapBox"><div class="ed-l"><span>Подпись</span><button class="pill ghost sm" id="edCopy">Скопировать</button></div>
-    <div class="ed-c" id="edCaption"></div></div>
+    <textarea class="ed-in" id="edCaption" style="min-height:160px" placeholder="Подпись к рилсу для Instagram"></textarea>
+    <div class="small" id="edCapInfo" style="margin-top:6px"></div></div>
   </div>
 </section>
 
@@ -356,7 +357,7 @@
 <script src="vosk.js"></script>
 <script>
 "use strict";
-const VERSION = "19";
+const VERSION = "20";
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem("sf_"+k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -534,8 +535,9 @@ async function importPlan(text){
   for(let i=0;i<parsed.length;i++){
     const p = parsed[i], id = docId(p.id); keep.add(id);
     const old = existing.get(id);
-    const data = { title:p.title, label:p.label, date:p.date, kind:p.kind, head:p.head, frame:p.frame, caption:p.caption||"",
+    const data = { title:p.title, label:p.label, date:p.date, kind:p.kind, head:p.head, frame:p.frame,
       reserve:p.reserve, order:dateKey(p.date)*1000 + i, updatedAt: FB.serverTimestamp(), updatedBy: user.email };
+    if(!old || !old.captionEdited) data.caption = p.caption || "";
     if(p.tg) data.tg = p.tg;
     if(p.word) data.word = p.word;
     if(p.kind === "post" && (!old || !old.pubDate)){ data.pubDate = itemIso(p.date); data.pubTime = p.pubTime || "20:30"; data.pubTz = "Europe/Moscow"; }
@@ -852,7 +854,7 @@ function openEditor(it){
   $("edSpeech").value = it.speech || "";
   $("edHead").value = it.head || "";
   $("edFrame").value = it.frame || "";
-  $("edCaption").textContent = it.caption || "—";
+  $("edCaption").value = it.caption || ""; capInfo();
   syncReadyBtn(); $("edSaved").textContent = "";
   show("editor"); $("editor").scrollTop = 0;
 }
@@ -866,9 +868,15 @@ function edAutosave(){
 }
 ["edSpeech","edHead","edFrame"].forEach(id => $(id).addEventListener("input", edAutosave));
 $("edReady").onclick = () => { setReady(current, !current.ready); syncReadyBtn(); };
-$("edBack").onclick = () => { clearTimeout(editT); if($("edSaved").textContent === "…"){ if(current.kind === "post"){ const html = editorToTg($("edRich")); save(current, { html, speech: tgToPlain(html), edited: true }); show("app"); renderAll(); return; } const f = current.kind==="lazy" ? { head: $("edHead").value, frame: $("edFrame").value } : { speech: $("edSpeech").value, edited: true }; save(current, f); } show("app"); renderAll(); };
+$("edBack").onclick = () => { clearTimeout(editT); if($("edSaved").textContent === "…"){ if(current.kind === "post"){ const html = editorToTg($("edRich")); save(current, { html, speech: tgToPlain(html), edited: true }); show("app"); renderAll(); return; } const f = current.kind==="lazy" ? { head: $("edHead").value, frame: $("edFrame").value } : { speech: $("edSpeech").value, edited: true }; if($("edCaption").value !== (current.caption||"")){ f.caption = $("edCaption").value; f.captionEdited = true; } clearTimeout(capT); save(current, f); } show("app"); renderAll(); };
 $("edCopyText").onclick = async () => { try{ await navigator.clipboard.writeText($("edSpeech").value); flash("Текст скопирован"); }catch(e){ flash("Не получилось скопировать"); } };
-$("edCopy").onclick = async () => { try{ await navigator.clipboard.writeText(current.caption || ""); flash("Подпись скопирована"); }catch(e){ flash("Не получилось скопировать"); } };
+function capInfo(){ const t = $("edCaption").value; const tags = (t.match(/#[\wа-яё]+/gi)||[]).length; $("edCapInfo").textContent = `${t.length} из 2200 знаков · хештегов: ${tags}`; }
+let capT = null;
+$("edCaption").addEventListener("input", () => {
+  capInfo(); clearTimeout(capT); $("edSaved").textContent = "…";
+  capT = setTimeout(() => { save(current, { caption: $("edCaption").value, captionEdited: true }); $("edSaved").textContent = "сохранено"; }, 700);
+});
+$("edCopy").onclick = async () => { try{ await navigator.clipboard.writeText($("edCaption").value || ""); flash("Подпись скопирована"); }catch(e){ flash("Не получилось скопировать"); } };
 
 /* =================== TELEGRAM FORMATTING =================== */
 const escH = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
