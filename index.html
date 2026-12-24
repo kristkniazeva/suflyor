@@ -172,7 +172,8 @@
   .rich blockquote{margin:8px 0;padding:2px 0 2px 12px;border-left:3px solid var(--accent);color:var(--soft)}
   .rich .tg-spoiler,.rich tg-spoiler{background:#3a3a3a;border-radius:4px}
   .rich a{color:#6ab3f3}
-  .pubrow{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:8px}.pubrow>*{min-width:0}
+  .pubrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pubrow>*{min-width:0;overflow:hidden}.pubrow>:first-child{grid-column:1 / -1}
+  .pubrow input[type=date],.pubrow input[type=time]{-webkit-appearance:none;appearance:none;display:block;max-width:100%;box-sizing:border-box}
   .pubrow input{width:100%;min-width:0;padding:14px 10px;font-size:16px}
   .pstat{border-radius:14px;padding:12px 14px;margin:14px 0;font-size:15px;line-height:1.45;background:var(--card)}
   .pstat.ok{background:#173322;color:#bfeccd}.pstat.bad{background:#3a1414;color:#ffc4bf}.pstat.wait{background:#2e2216;color:var(--accent2)}
@@ -355,7 +356,7 @@
 <script src="vosk.js"></script>
 <script>
 "use strict";
-const VERSION = "18";
+const VERSION = "19";
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem("sf_"+k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } },
