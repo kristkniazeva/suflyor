@@ -233,6 +233,7 @@
         <div><div class="ed-l"><span>Время, МСК</span></div><input class="ed-in" type="time" id="edPubTime"></div>
       </div>
       <div class="small" id="edPubHint" style="margin-top:6px"></div>
+      <div class="btns" style="margin:10px 0 0"><button class="pill ghost sm" id="edNow">Выложить сейчас</button></div>
       <div class="ed-l"><span>Текст поста</span><button class="pill ghost sm" id="edCopyRich">Скопировать</button></div>
       <div class="rt-bar" id="rtBar">
         <button data-c="bold"><b>Ж</b></button><button data-c="italic"><i>К</i></button><button data-c="underline"><u>П</u></button>
@@ -357,7 +358,7 @@
 <script src="vosk.js"></script>
 <script>
 "use strict";
-const VERSION = "20";
+const VERSION = "21";
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem("sf_"+k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -966,6 +967,16 @@ function pubFieldsSave(){
   save(current, { tg: $("edTg").value.trim().toLowerCase(), pubDate: $("edPubDate").value, pubTime: $("edPubTime").value, pubTz: "Europe/Moscow" });
 }
 ["edTg","edPubDate","edPubTime"].forEach(id => $(id).addEventListener("change", pubFieldsSave));
+// «Выложить сейчас»: ставит время выхода через 3 минуты по Москве (UTC+3)
+$("edNow").onclick = () => {
+  if(!current || !confirm("Поставить выход через 3 минуты? Пост всё равно выйдет только после «Опубликовать» в карточке или здесь.")) return;
+  const m = new Date(Date.now() + 3*3600e3 + 3*60e3);
+  $("edPubDate").value = m.getUTCFullYear() + "-" + pad(m.getUTCMonth()+1) + "-" + pad(m.getUTCDate());
+  $("edPubTime").value = pad(m.getUTCHours()) + ":" + pad(m.getUTCMinutes());
+  pubFieldsSave();
+  if(!current.ready){ setReady(current, true); syncReadyBtn(); }
+  flash("Время выхода: " + $("edPubTime").value + " МСК");
+};
 $("edCopyRich").onclick = async () => { try{ await navigator.clipboard.writeText(tgToPlain(editorToTg($("edRich")))); flash("Текст скопирован"); }catch(e){ flash("Не получилось скопировать"); } };
 
 /* статусы Шефа: коллекция pubstatus/{id}, пишет только Шеф */
