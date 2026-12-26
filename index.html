@@ -156,6 +156,22 @@
   .day.sel{background:#2e2216;color:var(--accent2)}
   .day .dots{display:flex;gap:2px;flex-wrap:wrap;justify-content:center;max-width:40px}
   .day .dot{width:6px;height:6px}
+  /* 26.12: неделя со значками и шкала дня */
+  .vseg{display:flex;gap:4px;background:var(--card2);border-radius:12px;padding:3px;margin:4px 0 8px}
+  .vseg button{flex:1;height:34px;border-radius:9px;font-size:14px;font-weight:600;color:var(--soft)}
+  .vseg button.on{background:#2e2216;color:var(--accent2)}
+  .wk{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+  .wkd{background:var(--card);border-radius:12px;min-height:118px;padding:6px 3px;display:flex;flex-direction:column;gap:3px;text-align:left;overflow:hidden}
+  .wkd .n{font-size:12px;color:var(--dim);text-align:center}.wkd .n b{display:block;font-size:16px;color:var(--text)}
+  .wkd.today{outline:1px solid var(--accent)}.wkd.sel{background:#2e2216}
+  .wkd .ev{font-size:10px;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow-wrap:anywhere;hyphens:auto;border-left:2px solid var(--c);padding-left:3px;color:var(--soft)}
+  .wkd .ev.dn{opacity:.45;text-decoration:line-through}
+  .wkd .more{font-size:10px;color:var(--dim);text-align:center}
+  .tl{position:relative;height:30px;margin:6px 0 2px}
+  .tl .ax{position:absolute;left:0;right:0;top:13px;height:2px;background:var(--card2);border-radius:1px}
+  .tl i{position:absolute;top:10px;height:8px;border-radius:4px;min-width:6px}
+  .tl span{position:absolute;top:20px;font-size:10px;color:var(--dim);transform:translateX(-50%)}
+  .ico{display:inline-block;width:18px;text-align:center;margin-right:2px}
   .dayh{margin:20px 0 4px;font-size:17px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
   .tag.urg{background:#3a1414;color:#ff9b93}
   .seg{display:flex;flex-wrap:wrap;gap:6px}
@@ -358,7 +374,7 @@
 <script src="vosk.js"></script>
 <script>
 "use strict";
-const VERSION = "23";
+const VERSION = "24";
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem("sf_"+k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } },
@@ -683,6 +699,26 @@ function sortTasks(a, b){
   if(!!a.urgent !== !!b.urgent) return a.urgent ? -1 : 1;
   return (a.time || "99:99").localeCompare(b.time || "99:99");
 }
+// значок по смыслу дела: съёмка, эфир, пост, рилс, созвон…
+const ICONS = [[/съ[её]м|сним|видео/i,"🎬"],[/рилс|reels?\b/i,"🎞"],[/пост|текст|статья/i,"✍️"],[/эфир|zoom|зум|live|прям/i,"🎙"],
+  [/созвон|звонок|встреч|сессия/i,"📞"],[/оплат|платёж|платеж|счёт|счет/i,"💳"],[/врач|клиник|анализ/i,"🩺"],[/школ|урок|англ/i,"📚"],[/покуп|купить|магазин/i,"🛒"]];
+function iconOf(text, kind){
+  if(kind === "post") return "✍️"; if(kind === "reel") return "🎞";
+  for(const [re, ic] of ICONS) if(re.test(text || "")) return ic;
+  return "•";
+}
+let calView = store.get("calView", "month");
+const addDays = (iso, n) => { const [y,m,d] = iso.split("-").map(Number); return isoOf(new Date(y, m-1, d + n)); };
+function weekStart(iso){ const [y,m,d] = iso.split("-").map(Number); const dt = new Date(y, m-1, d); return addDays(iso, -((dt.getDay() + 6) % 7)); }
+function dayLine(dt, di){  // шкала 0–24: где в дне заняты часы
+  const segs = [];
+  dt.forEach(t => { if(t.time){ const [hh, mm] = t.time.split(":").map(Number); segs.push({a: hh + mm/60, c: projOf(t.project).color + (t.done ? "66" : "")}); } });
+  di.forEach(x => { if(x.kind === "post" && x.pubTime){ const [hh, mm] = x.pubTime.split(":").map(Number); segs.push({a: hh + mm/60, c: "#c7a8ff"}); } });
+  if(!segs.length) return "";
+  return `<div class="tl" aria-label="Занятые часы дня"><div class="ax"></div>` +
+    segs.map(g => `<i style="left:${(g.a/24*100).toFixed(2)}%;width:${(100/24).toFixed(2)}%;background:${g.c}"></i>`).join("") +
+    [0,6,12,18,24].map(h => `<span style="left:${h/24*100}%">${h}</span>`).join("") + `</div>`;
+}
 function renderCal(body){
   const vt = visibleTasks(), vi = visibleItems();
   const byDay = {};
@@ -693,6 +729,21 @@ function renderCal(body){
     PROJ.map(p => `<button class="chip${calProj===p.id?" on":""}" data-p="${p.id}"><i style="background:${p.color}"></i>${p.name}</button>`).join("") +
     `<button class="chip${calMine?" on":""}" id="calMine">Мои</button></div>`;
   const {y, m} = calMonth;
+  h += `<div class="vseg"><button data-v="month" class="${calView==="month"?"on":""}">Месяц</button><button data-v="week" class="${calView==="week"?"on":""}">Неделя</button></div>`;
+  if(calView === "week"){
+    const ws = weekStart(calSel), we = addDays(ws, 6), today = todayIso();
+    const [, m1, d1] = ws.split("-").map(Number), [, m2, d2] = we.split("-").map(Number);
+    h += `<div class="mhead"><button id="mPrev" aria-label="Предыдущая неделя">‹</button><b>${d1} ${m1===m2?"":MONTHS_G[m1-1]+" "}– ${d2} ${MONTHS_G[m2-1]}</b><button id="mNext" aria-label="Следующая неделя">›</button></div><div class="wk">`;
+    for(let i = 0; i < 7; i++){
+      const iso = addDays(ws, i);
+      const evs = vt.filter(t => t.date === iso).sort(sortTasks).map(t => ({ic: iconOf(t.title), t: t.title, c: projOf(t.project).color, dn: t.done, tm: t.time}))
+        .concat(vi.filter(x => itemIso(x.date) === iso).map(x => ({ic: iconOf(x.title, x.kind), t: x.title, c: x.kind==="post"?"#c7a8ff":"#f08a24", dn: !!x.shot, tm: x.pubTime})));
+      h += `<button class="wkd${iso===today?" today":""}${iso===calSel?" sel":""}" data-d="${iso}"><div class="n">${WD[i]}<b>${+iso.slice(8)}</b></div>` +
+        evs.slice(0, 5).map(e => `<div class="ev${e.dn?" dn":""}" style="--c:${e.c}">${e.ic} ${esc(e.t)}</div>`).join("") +
+        (evs.length > 5 ? `<div class="more">+${evs.length - 5}</div>` : "") + `</button>`;
+    }
+    h += `</div>`;
+  } else {
   h += `<div class="mhead"><button id="mPrev" aria-label="Предыдущий месяц">‹</button><b>${MONTHS[m]} ${y}</b><button id="mNext" aria-label="Следующий месяц">›</button></div>`;
   h += `<div class="grid">` + WD.map(w => `<div class="wd">${w}</div>`).join("");
   const first = new Date(y, m, 1), shift = (first.getDay() + 6) % 7;
@@ -704,28 +755,31 @@ function renderCal(body){
     h += `<button class="day${d.getMonth()!==m?" out":""}${iso===today?" today":""}${iso===calSel?" sel":""}" data-d="${iso}"><span>${d.getDate()}</span><span class="dots">${dots.map(c => `<i class="dot" style="background:${c}"></i>`).join("")}</span></button>`;
   }
   h += `</div>`;
+  }
 
   const dt = vt.filter(t => t.date === calSel).sort(sortTasks);
   const di = vi.filter(x => itemIso(x.date) === calSel);
-  h += `<div class="dayh"><span>${dayTitle(calSel)}</span></div>`;
+  h += `<div class="dayh"><span>${dayTitle(calSel)}</span></div>` + dayLine(dt, di);
   if(!dt.length && !di.length) h += `<div class="empty">На этот день ничего нет. Нажмите «+ Дело».</div>`;
   h += dt.map(t => {
     const p = projOf(t.project), who = WHO.find(w => w.id === t.who);
     return `<div class="row${t.done?" done":""}" data-task="${esc(t._doc)}">
       <div class="main"><div class="meta">${t.time?`<span>${esc(t.time)}</span>`:""}<span class="tag" style="background:${p.color}22;color:${p.color}">${p.name}</span>${t.urgent?`<span class="tag urg">срочно</span>`:""}${who?`<span>${who.name}</span>`:""}</div>
-      <div class="title">${esc(t.title)}</div></div>
+      <div class="title"><span class="ico">${iconOf(t.title)}</span>${esc(t.title)}</div></div>
       <button class="check" aria-label="Сделано">${checkSvg}</button></div>`;
   }).join("");
   h += di.map(x => `<div class="row${x.shot||x.kind==="post"&&x.ready?" done":""}" data-item="${esc(x._doc)}">
       <div class="main"><div class="meta"><span class="tag${x.kind==="post"?" post":""}">${x.kind==="post"?"пост":"рилс"}</span>${x.label?`<span>${esc(x.label)}</span>`:""}${x.ready?"<span>текст готов</span>":""}${x.shot?"<span>снято</span>":""}</div>
-      <div class="title">${esc(x.title)}</div></div></div>`).join("");
+      <div class="title"><span class="ico">${iconOf(x.title, x.kind)}</span>${esc(x.title)}</div></div></div>`).join("");
   body.innerHTML = h;
 
   body.querySelectorAll(".chip[data-p]").forEach(b => b.onclick = () => { calProj = b.dataset.p; store.set("calProj", calProj); renderAll(); });
   $("calMine").onclick = () => { calMine = !calMine; store.set("calMine", calMine); renderAll(); };
-  $("mPrev").onclick = () => { calMonth = m ? {y, m:m-1} : {y:y-1, m:11}; renderAll(); };
-  $("mNext").onclick = () => { calMonth = m < 11 ? {y, m:m+1} : {y:y+1, m:0}; renderAll(); };
-  body.querySelectorAll(".day").forEach(b => b.onclick = () => {
+  const goWeek = n => { calSel = addDays(calSel, n); const [yy, mm] = calSel.split("-").map(Number); calMonth = {y:yy, m:mm-1}; renderAll(); };
+  $("mPrev").onclick = () => { if(calView === "week") return goWeek(-7); calMonth = m ? {y, m:m-1} : {y:y-1, m:11}; renderAll(); };
+  $("mNext").onclick = () => { if(calView === "week") return goWeek(7); calMonth = m < 11 ? {y, m:m+1} : {y:y+1, m:0}; renderAll(); };
+  body.querySelectorAll(".vseg button").forEach(b => b.onclick = () => { calView = b.dataset.v; store.set("calView", calView); renderAll(); });
+  body.querySelectorAll(".day, .wkd").forEach(b => b.onclick = () => {
     calSel = b.dataset.d; const [yy, mm] = calSel.split("-").map(Number);
     calMonth = {y:yy, m:mm-1}; renderAll();
   });
